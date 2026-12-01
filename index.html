@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>폭군 길드 통합 서버</title>
+  <style>
+    body { font-family: sans-serif; max-width: 720px; margin: 30px auto; padding: 0 16px; }
+    textarea { width: 100%; height: 320px; font-family: monospace; padding: 12px; }
+    button { padding: 10px 18px; font-size: 15px; margin-top: 10px; cursor: pointer; }
+    #status { margin-top: 10px; color: #444; }
+  </style>
+</head>
+<body>
+  <h2>폭군 길드 데이터 (guild_data)</h2>
+  <textarea id="stateBox" placeholder="불러오는 중..."></textarea>
+  <div>
+    <button onclick="loadData()">새로 불러오기</button>
+    <button onclick="saveData()">저장하기</button>
+  </div>
+  <div id="status"></div>
+
+  <script type="module">
+    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+    const SUPABASE_URL = 'https://jcdrftljgifzvoezrqia.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_0WcX3Sum2DPl3TU-Lh0POg_3t-S2Bxg';
+    const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const box = document.getElementById('stateBox');
+    const status = document.getElementById('status');
+
+    window.loadData = async () => {
+      status.textContent = '불러오는 중...';
+      const { data, error } = await supabase
+        .from('guild_data')
+        .select('state')
+        .eq('id', 'main')
+        .single();
+      if (error) {
+        status.textContent = '불러오기 실패: ' + error.message;
+        return;
+      }
+      box.value = JSON.stringify(data.state, null, 2);
+      status.textContent = '불러오기 완료';
+    };
+
+    window.saveData = async () => {
+      status.textContent = '저장 중...';
+      let parsed;
+      try {
+        parsed = JSON.parse(box.value);
+      } catch {
+        status.textContent = 'JSON 형식이 올바르지 않습니다.';
+        return;
+      }
+      const { error } = await supabase
+        .from('guild_data')
+        .upsert({ id: 'main', state: parsed, updated_at: new Date().toISOString() });
+      status.textContent = error ? '저장 실패: ' + error.message : '저장 완료!';
+    };
+
+    loadData();
+  </script>
+</body>
+</html>

@@ -323,13 +323,34 @@ function stopHeartbeat(){
   }
 }
 
+let broadcastChannel=null;
+function ensureBroadcastChannel(){
+  if(!db||broadcastChannel)return;
+  try{
+    broadcastChannel=db.channel('guild-sync-'+guildKey);
+    broadcastChannel.on('broadcast',{event:'state_update'},({payload})=>{
+      if(payload&&payload.data){
+        st=mergeGuildState(st,payload.data);
+        if(nick&&st.lastSeen&&st.lastSeen[nick]){
+          // keep own fresh lastSeen
+        }
+        saveLocal();
+        const el=document.getElementById('syncStatus');
+        if(el&&el.textContent.startsWith('⚠️'))el.textContent='● 브로드캐스트 동기화';
+      }
+    }).subscribe();
+  }catch(_){}
+}
 async function pullAndMergeServerState(){
   if(!db)return;
+  ensureBroadcastChannel();
   try{
     let {data,error}=await db.from('guild_state').select('data').eq('guild_key',guildKey).maybeSingle();
     if(error){
       const el=document.getElementById('syncStatus');
-      if(el)el.textContent='⚠️ 읽기오류: '+(error.message||error.code||'RLS');
+      const code=error.code||error.status||'';
+      const msg=error.message||'접근제한/테이블확인필요';
+      if(el)el.textContent='⚠️ 읽기오류('+code+'): '+msg.slice(0,45);
       return;
     }
     if(data&&data.data){
@@ -339,7 +360,7 @@ async function pullAndMergeServerState(){
     }
   }catch(e){
     const el=document.getElementById('syncStatus');
-    if(el)el.textContent='⚠️ 동기화예외';
+    if(el)el.textContent='⚠️ 동기화예외: '+(e.message||'').slice(0,40);
   }
 }
 async function startRealtime(){
@@ -516,7 +537,11 @@ async function authOwner(){
 
 async function pushStateToServer(){
   if(!db)return;
+  ensureBroadcastChannel();
   try{
+    if(broadcastChannel){
+      try{await broadcastChannel.send({type:'broadcast',event:'state_update',payload:{data:st}})}catch(_){}
+    }
     let res;
     if(token&&token!=='local-owner'&&token!=='local-op'){
       res=await db.rpc('guild_update_state',{p_guild_key:guildKey,p_token:token,p_data:st});
@@ -525,7 +550,9 @@ async function pushStateToServer(){
     }
     if(res&&res.error){
       const el=document.getElementById('syncStatus');
-      if(el)el.textContent='⚠️ 저장오류: '+(res.error.message||res.error.code||'RLS');
+      const code=res.error.code||res.error.status||'';
+      const msg=res.error.message||'권한확인필요';
+      if(el)el.textContent='⚠️ 저장오류('+code+'): '+msg.slice(0,45);
     }
   }catch(e){
     console.error(e);

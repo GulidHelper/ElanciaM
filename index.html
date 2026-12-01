@@ -152,7 +152,7 @@ function blankState(){return {members:[],guildMembership:{},lastSeen:{},bosses:[
 function configured(){return typeof window.supabase!=='undefined'&&SUPABASE_URL.startsWith('https://')&&SUPABASE_ANON_KEY.length>20}
 function toast(m){let e=document.createElement('div');e.className='toast';e.textContent=String(m);document.body.append(e);setTimeout(()=>e.remove(),2600)}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function escAttr(s){return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'")}
+function escAttr(s){return String(s).replace(/\/g,'\\').replace(/'/g,"\'")}
 function toggleLoginPw(){
   const t=document.getElementById('loginRoleType').value;
   const box=document.getElementById('loginPwBox');
@@ -183,19 +183,54 @@ function initSupabase(){
     if(configured()){
       db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
       document.getElementById('connection').textContent='서버 연동 설정됨 · 로그인 시 자동 길드원 등록';
+function mergeGuildState(target, incoming){
+  const a=Object.assign(blankState(),target||{});
+  const b=Object.assign(blankState(),incoming||{});
+  const mergedMembers=[...new Set([...(a.members||[]),...(b.members||[])])].filter(Boolean);
+  const mergedGuilds=Object.assign({},a.guildMembership||{},b.guildMembership||{});
+  const mergedSeen=Object.assign({},a.lastSeen||{});
+  Object.keys(b.lastSeen||{}).forEach(k=>{
+    mergedSeen[k]=Math.max(mergedSeen[k]||0,b.lastSeen[k]||0);
+  });
+  const mergedAdmins=[...new Set([...(a.admins||[]),...(b.admins||[])])].filter(Boolean);
+  const mergedAdminPws=Object.assign({},a.adminPws||{},b.adminPws||{});
+  const mergeById=(arrA,arrB)=>{
+    const map=new Map();
+    [...(arrB||[]),...(arrA||[])].forEach(item=>{
+      if(item&&item.id!=null)map.set(item.id,item);
+    });
+    return [...map.values()].sort((x,y)=>(y.id||0)-(x.id||0));
+  };
+  return {
+    members:mergedMembers,
+    guildMembership:mergedGuilds,
+    lastSeen:mergedSeen,
+    bosses:mergeById(a.bosses,b.bosses),
+    notices:mergeById(a.notices,b.notices),
+    boards:mergeById(a.boards,b.boards),
+    requests:mergeById(a.requests,b.requests),
+    history:mergeById(a.history,b.history),
+    admins:mergedAdmins,
+    adminPws:mergedAdminPws,
+    owner:b.owner||a.owner||null,
+    ownerPw:FIXED_OWNER_PW
+  };
+}
       db.from('guild_state').select('data').eq('guild_key',guildKey).maybeSingle().then(({data})=>{
         if(!serverResetDone){
           serverResetDone=true;
-          resetAllDataAndPasswords();
+          if(data&&data.data){
+            st=mergeGuildState(st,data.data);
+          }
+          st.ownerPw=FIXED_OWNER_PW;
+          if(nick)ensureMemberRegistered(nick,selectedGuild);
           saveLocal();
           db.from('guild_state').upsert({guild_key:guildKey,data:st}).catch(()=>{});
           return;
         }
         if(data&&data.data){
-          const remote=Object.assign(blankState(),data.data);
-          remote.ownerPw=FIXED_OWNER_PW;
-          if(nick){remote.lastSeen=remote.lastSeen||{};remote.lastSeen[nick]=Date.now();}
-          st=remote;
+          st=mergeGuildState(st,data.data);
+          if(nick)ensureMemberRegistered(nick,selectedGuild);
           saveLocal();
         }
       }).catch(()=>{});
@@ -261,13 +296,14 @@ function startHeartbeat(){
   stopHeartbeat();
   heartbeatTimer=setInterval(async()=>{
     if(!nick)return;
-    st.lastSeen=st.lastSeen||{};
-    st.lastSeen[nick]=Date.now();
-    saveLocal();
+    ensureMemberRegistered(nick,selectedGuild);
     if(db){
+      await pullAndMergeServerState();
       try{await db.from('guild_state').upsert({guild_key:guildKey,data:st})}catch(_){}
+    }else{
+      saveLocal();
     }
-  },30000);
+  },5000);
 }
 function stopHeartbeat(){
   if(heartbeatTimer){clearInterval(heartbeatTimer);heartbeatTimer=null}
@@ -277,16 +313,21 @@ function stopHeartbeat(){
   }
 }
 
-async function startRealtime(){
+async function pullAndMergeServerState(){
   if(!db)return;
   try{
     let {data,error}=await db.from('guild_state').select('data').eq('guild_key',guildKey).maybeSingle();
-    if(error)throw error;
-    if(data&&data.data){
-      st=Object.assign(blankState(),data.data);
-      ensureMemberRegistered(nick,selectedGuild);
+    if(!error&&data&&data.data){
+      st=mergeGuildState(st,data.data);
+      if(nick)ensureMemberRegistered(nick,selectedGuild);
       saveLocal();
     }
+  }catch(_){}
+}
+async function startRealtime(){
+  if(!db)return;
+  try{
+    await pullAndMergeServerState();
     document.getElementById('syncStatus').textContent='● 서버 연결';
     render();
     if(presenceChannel){try{db.removeChannel(presenceChannel)}catch(_){}presenceChannel=null;}
@@ -330,11 +371,8 @@ async function startRealtime(){
           toast('📢 새 관리자 공지: '+latest.title);
           if(typeof Notification!=='undefined'&&Notification.permission==='granted')new Notification(guildKey+' 공지',{body:latest.title+' · '+latest.body});
         }
-        st=incoming;
-        if(nick){
-          st.lastSeen=st.lastSeen||{};
-          st.lastSeen[nick]=Date.now();
-        }
+        st=mergeGuildState(st,incoming);
+        if(nick)ensureMemberRegistered(nick,selectedGuild);
         saveLocal();
         syncOwnerSetupBox();
       }
@@ -393,15 +431,16 @@ async function enter(){
   try{
     if(!db)initSupabase();
     if(db){
-      let {data,error}=await db.rpc('guild_join_nickname',{p_guild_key:selectedGuild,p_nickname:nick});
-      if(!error&&data){st=Object.assign(blankState(),data)}
+      try{
+        let {data,error}=await db.rpc('guild_join_nickname',{p_guild_key:selectedGuild,p_nickname:nick});
+        if(!error&&data){st=mergeGuildState(st,data)}
+      }catch(_){}
+      await pullAndMergeServerState();
     }
     const ok=await verifyRoleOnLogin(roleType,pw);
     if(!ok)return;
     ensureMemberRegistered(nick,selectedGuild);
     saveLocal();
-    st.lastSeen=st.lastSeen||{};
-    st.lastSeen[nick]=Date.now();
     await pushStateToServer();
     if(db)await startRealtime();
     startHeartbeat();
@@ -409,7 +448,6 @@ async function enter(){
     document.getElementById('login').classList.add('hide');
     document.getElementById('app').classList.remove('hide');
     document.getElementById('myNick').textContent=nick+' · '+selectedGuild;
-    saveSession();
     render();
     st.ownerPw=FIXED_OWNER_PW;
     if(role==='owner')toast('👑 고유관리자로 로그인되었습니다');

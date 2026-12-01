@@ -161,7 +161,7 @@ function ensureMemberRegistered(name,guildName){
 function getOnlineMembers(){
   const now=Date.now();
   const seenMap=st.lastSeen||{};
-  return (st.members||[]).filter(n=>n===nick||(seenMap[n]&&(now-seenMap[n])<=ONLINE_WINDOW_MS));
+  return (st.members||[]).filter(n=>(n===nick&&!!nick)||(seenMap[n]&&(now-seenMap[n])<=ONLINE_WINDOW_MS));
 }
 function initSupabase(){
   try{
@@ -172,7 +172,13 @@ function initSupabase(){
       db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
       document.getElementById('connection').textContent='서버 연동 설정됨 · 로그인 시 자동 길드원 등록';
       db.from('guild_state').select('data').eq('guild_key',guildKey).maybeSingle().then(({data})=>{
-        if(data&&data.data){st=Object.assign(blankState(),data.data);saveLocal();syncOwnerSetupBox()}
+        if(data&&data.data){
+          const remote=Object.assign(blankState(),data.data);
+          if(nick){remote.lastSeen=remote.lastSeen||{};remote.lastSeen[nick]=Date.now();}
+          st=remote;
+          saveLocal();
+          syncOwnerSetupBox();
+        }
       }).catch(()=>{});
     }else{
       db=null;
@@ -223,6 +229,7 @@ async function restoreSessionIfExists(){
     document.getElementById('login').classList.add('hide');
     document.getElementById('app').classList.remove('hide');
     document.getElementById('myNick').textContent=nick+' · '+selectedGuild;
+    saveSession();
     render();
   }catch(_){}
 }
@@ -260,6 +267,21 @@ async function startRealtime(){
     }
     document.getElementById('syncStatus').textContent='● 서버 연결';
     render();
+    if(presenceChannel){try{db.removeChannel(presenceChannel)}catch(_){}presenceChannel=null;}
+    presenceChannel=db.channel('guild-presence-'+guildKey,{config:{presence:{key:nick}}});
+    presenceChannel.on('presence',{event:'sync'},()=>{
+      const pState=presenceChannel.presenceState()||{};
+      st.lastSeen=st.lastSeen||{};
+      Object.keys(pState).forEach(u=>{if(u)st.lastSeen[u]=Date.now();});
+      if(nick)st.lastSeen[nick]=Date.now();
+      saveLocal();
+    });
+    presenceChannel.subscribe(async status=>{
+      if(status==='SUBSCRIBED'&&nick){
+        try{await presenceChannel.track({nick,guild:selectedGuild,at:Date.now()});}catch(_){}
+      }
+    });
+
     db.channel('guild-live-'+guildKey).on('postgres_changes',{event:'*',schema:'public',table:'guild_state',filter:'guild_key=eq.'+guildKey},payload=>{
       if(payload.new?.data){
         let incoming=Object.assign(blankState(),payload.new.data);
@@ -275,6 +297,7 @@ async function startRealtime(){
           st.lastSeen[nick]=Date.now();
         }
         saveLocal();
+        syncOwnerSetupBox();
       }
     }).subscribe(status=>document.getElementById('syncStatus').textContent=status==='SUBSCRIBED'?'● 실시간 연결':'연결: '+status);
   }catch(e){
@@ -326,6 +349,8 @@ async function enter(){
     if(!ok)return;
     ensureMemberRegistered(nick,selectedGuild);
     saveLocal();
+    st.lastSeen=st.lastSeen||{};
+    st.lastSeen[nick]=Date.now();
     await pushStateToServer();
     if(db)await startRealtime();
     startHeartbeat();
@@ -348,6 +373,13 @@ async function setupOwner(){
   selectedGuild=document.getElementById('guildChoice').value;
   nick=document.getElementById('nick').value.trim();
   let pw=document.getElementById('ownerPass').value;
+  if(!db)initSupabase();
+  if(db){
+    try{
+      let {data}=await db.from('guild_state').select('data').eq('guild_key',guildKey).maybeSingle();
+      if(data&&data.data){st=Object.assign(blankState(),data.data);saveLocal();syncOwnerSetupBox();}
+    }catch(_){}
+  }
   if(!nick)return toast('위 입력칸에 고유관리자 닉네임을 먼저 입력하세요');
   if(pw.length<8)return toast('비밀번호는 8자 이상으로 설정하세요');
   if(st.owner&&st.owner!==nick)return toast('이미 고유관리자('+st.owner+')가 등록되어 있습니다');

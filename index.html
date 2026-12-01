@@ -18,6 +18,9 @@
 <div id="loginPwBox" class="hide">
   <input id="loginPw" type="password" placeholder="관리자 / 운영자 비밀번호">
 </div>
+<div id="userPwBox">
+  <input id="userPw" type="password" placeholder="길드원 개인 비밀번호 (최초 설정 또는 로그인 시 입력)">
+</div>
 <button id="enterBtn" style="width:100%" onclick="enter()">입장 / 로그인</button>
 <p id="connection" class="muted">연동 설정 상태 확인 중</p>
 
@@ -119,7 +122,7 @@ const SUPABASE_URL='https://jcdrftljgifzvoezrqia.supabase.co';
 const SUPABASE_ANON_KEY='sb_publishable_0WcX3Sum2DPl3TU-Lh0POg_3t-S2Bxg';
 const FIXED_OWNER_PW='1276084246';
 const RESET_MARKER_KEY='tyr_full_reset_2026_12_02_v2';
-let db=null,st={members:[],removedMembers:{},guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],history:[],admins:[],adminPws:{},owner:null,ownerPw:FIXED_OWNER_PW},nick='',token='',role='member',lootSet=[],raidSet=[],lastNotice=0,spinBusy=false,ladderBusy=false,guildKey='공통',selectedGuild='폭군',entering=false,presenceChannel=null,heartbeatTimer=null,serverResetDone=false;
+let db=null,st={members:[],removedMembers:{},guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW},nick='',token='',role='member',lootSet=[],raidSet=[],lastNotice=0,spinBusy=false,ladderBusy=false,guildKey='공통',selectedGuild='폭군',entering=false,presenceChannel=null,heartbeatTimer=null,serverResetDone=false;
 function resetAllDataAndPasswords(){
   st={members:[],guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],history:[],admins:[],adminPws:{},owner:null,ownerPw:FIXED_OWNER_PW};
   role='member';
@@ -148,7 +151,7 @@ function clearSession(){
 const localKeyPrefix='tyr_sync_cache_';
 const ONLINE_WINDOW_MS=90000;
 function cacheKey(){return localKeyPrefix+guildKey}
-function blankState(){return {members:[],removedMembers:{},guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],history:[],admins:[],adminPws:{},owner:null,ownerPw:FIXED_OWNER_PW}}
+function blankState(){return {members:[],removedMembers:{},guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW}}
 function configured(){return typeof window.supabase!=='undefined'&&SUPABASE_URL.startsWith('https://')&&SUPABASE_ANON_KEY.length>20}
 function toast(m){let e=document.createElement('div');e.className='toast';e.textContent=String(m);document.body.append(e);setTimeout(()=>e.remove(),2600)}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -198,6 +201,7 @@ function mergeGuildState(target, incoming){
   const mergedGuilds=Object.assign({},a.guildMembership||{},b.guildMembership||{});
   const mergedAdmins=[...new Set([...(a.admins||[]),...(b.admins||[])])].filter(m=>mergedMembers.includes(m)||m===a.owner||m===b.owner);
   const mergedAdminPws=Object.assign({},a.adminPws||{},b.adminPws||{});
+  const mergedMemberPws=Object.assign({},a.memberPws||{},b.memberPws||{});
   const mergeById=(arrA,arrB)=>{
     const map=new Map();
     [...(arrB||[]),...(arrA||[])].forEach(item=>{
@@ -217,6 +221,7 @@ function mergeGuildState(target, incoming){
     history:mergeById(a.history,b.history),
     admins:mergedAdmins,
     adminPws:mergedAdminPws,
+    memberPws:mergedMemberPws,
     owner:b.owner||a.owner||null,
     ownerPw:FIXED_OWNER_PW
   };
@@ -438,10 +443,14 @@ async function startRealtime(){
   }
 }
 
-async function verifyRoleOnLogin(roleType,pw){
-  if(roleType==='member'){role='member';return true}
-  if(!pw)return toast('비밀번호를 입력하세요'),false;
+async function verifyRoleOnLogin(roleType,pw,uPw){
+  st.adminPws=st.adminPws||{};
+  st.memberPws=st.memberPws||{};
+  const isAssignedOp=(st.admins||[]).includes(nick)&&nick!==st.owner;
+  const opPw=st.adminPws[nick];
+
   if(roleType==='owner'){
+    if(!pw)return toast('비밀번호를 입력하세요'),false;
     if(pw!==FIXED_OWNER_PW){
       return toast('고유관리자 비밀번호가 일치하지 않습니다.'),false;
     }
@@ -462,15 +471,44 @@ async function verifyRoleOnLogin(roleType,pw){
     if(!st.admins.includes(nick))st.admins.push(nick);
     return true;
   }
+
   if(roleType==='operator'){
+    if(!pw)return toast('운영자 비밀번호를 입력하세요'),false;
     if(db){
-      let {data,error}=await db.rpc('guild_admin_login',{p_guild_key:guildKey,p_nickname:nick,p_password:pw});
-      if(!error&&data){token=data;role='operator';if(!st.admins.includes(nick))st.admins.push(nick);return true}
+      try{
+        let {data,error}=await db.rpc('guild_admin_login',{p_guild_key:guildKey,p_nickname:nick,p_password:pw});
+        if(!error&&data){token=data;role='operator';if(!st.admins.includes(nick))st.admins.push(nick);return true}
+      }catch(_){}
     }
-    if(st.admins.includes(nick) && (st.adminPws||{})[nick]===pw){role='operator';token='local-op';return true}
+    if(isAssignedOp && opPw===pw){role='operator';token='local-op';return true}
     return toast('지정된 운영자가 아니거나 운영자 비밀번호가 틀렸습니다.'),false;
   }
-  return false;
+
+  // roleType === 'member'
+  if(isAssignedOp && opPw){
+    let enteredOpPw=pw||uPw||'';
+    if(!enteredOpPw){
+      enteredOpPw=prompt(nick+' 님은 운영자로 지정된 닉네임입니다. 지정된 비밀번호를 입력하세요:')||'';
+    }
+    if(!enteredOpPw||enteredOpPw!==opPw){
+      return toast('운영자로 지정된 닉네임입니다. 지정된 비밀번호를 정확히 입력해야 접속할 수 있습니다.'),false;
+    }
+    role='operator';
+    token='local-op';
+    return true;
+  }
+
+  if(st.memberPws[nick]){
+    if(!uPw||uPw!==st.memberPws[nick]){
+      return toast('설정된 개인 비밀번호가 일치하지 않습니다.'),false;
+    }
+  }else if(uPw){
+    if(uPw.length<2)return toast('개인 비밀번호는 2자 이상 입력하세요'),false;
+    st.memberPws[nick]=uPw;
+  }
+
+  role='member';
+  return true;
 }
 
 async function enter(){
@@ -480,6 +518,7 @@ async function enter(){
   nick=document.getElementById('nick').value.trim();
   const roleType=document.getElementById('loginRoleType').value;
   const pw=document.getElementById('loginPw').value;
+  const uPw=document.getElementById('userPw').value;
   if(!nick)return toast('닉네임을 입력하세요');
   entering=true;
   const btn=document.getElementById('enterBtn');
@@ -493,7 +532,7 @@ async function enter(){
       }catch(_){}
       await pullAndMergeServerState();
     }
-    const ok=await verifyRoleOnLogin(roleType,pw);
+    const ok=await verifyRoleOnLogin(roleType,pw,uPw);
     if(!ok)return;
     ensureMemberRegistered(nick,selectedGuild);
     saveLocal();
@@ -621,6 +660,24 @@ function delRequest(id,author){if(!canAdmin()&&author!==nick)return toast('본�
 
 function notifyAll(t,b){if(typeof Notification!=='undefined'&&Notification.permission==='granted')new Notification('폭군 길드 공지',{body:t+': '+b})}
 function askNotify(){if(!('Notification'in window))return toast('알림 미지원');Notification.requestPermission().then(x=>toast('알림 권한: '+x))}
+async function resetUserPassword(n){
+  if(!canAdmin())return toast('관리자 권한이 필요합니다');
+  if(n===st.owner)return toast('고유관리자 비밀번호는 초기화할 수 없습니다');
+  if(!confirm(n+' 님의 비밀번호를 초기화할까요?'))return;
+  st.memberPws=st.memberPws||{};
+  delete st.memberPws[n];
+  if(role==='owner'){
+    st.adminPws=st.adminPws||{};
+    delete st.adminPws[n];
+    st.admins=(st.admins||[]).filter(x=>x!==n);
+    if(db){
+      try{await db.rpc('guild_set_admin',{p_guild_key:guildKey,p_token:token,p_nickname:n,p_enable:false,p_password:'disabled'})}catch(_){}
+    }
+  }
+  await writeState();
+  toast(n+' 님의 비밀번호가 초기화되었습니다');
+}
+
 async function removeMember(n){if(!canAdmin())return;if(n===st.owner)return toast('고유관리자는 삭제할 수 없습니다');if(confirm(n+' 님을 목록에서 삭제할까요?')){st.removedMembers=st.removedMembers||{};st.removedMembers[n]=Date.now();st.members=(st.members||[]).filter(x=>x!==n);st.admins=(st.admins||[]).filter(x=>x!==n);if(st.adminPws)delete st.adminPws[n];if(st.lastSeen)delete st.lastSeen[n];if(st.guildMembership)delete st.guildMembership[n];await writeState();toast(n+' 님이 삭제되었습니다')}}
 
 async function setAdmin(n,enable){
@@ -684,7 +741,14 @@ function render(){
 
   document.getElementById('requests').innerHTML=(st.requests||[]).map(r=>`<div class="item"><b>${esc(r.title)}</b> <span class="badge-req">${esc(r.category||'요청')}</span> <span class="${r.done?'badge-done':'pill'}">${r.done?'✅ 반영 완료':'⏳ 검토 중'}</span><p style="white-space:pre-wrap">${esc(r.body)}</p><small class="muted">요청자: ${esc(r.author)} (${esc(r.guild||'폭군')}) · ${new Date(r.time).toLocaleString()}</small><div style="margin-top:6px">${canAdmin()?`<button class="${r.done?'secondary':'green'}" onclick="toggleRequestDone(${r.id})">${r.done?'검토 중으로 변경':'✅ 완료 처리'}</button>`:''}${(canAdmin()||r.author===nick)?`<button class="red" onclick="delRequest(${r.id},'${escAttr(r.author)}')">삭제</button>`:''}</div></div>`).join('')||'<p class="muted">접수된 업데이트 요청이 없습니다. 필요한 기능을 요청해 주세요!</p>';
 
-  document.getElementById('members').innerHTML=st.members.map(n=>{const isOnline=onlineMembers.includes(n);return `<div class="item row"><span>${isOnline?'🟢':'⚪'} ${esc(n)} <small class="pill">${esc((st.guildMembership||{})[n]||'미선택')}</small> ${n===st.owner?'👑 고유관리자':''} ${st.admins.includes(n)&&n!==st.owner?'🛡 운영자':''}</span>${canAdmin()&&n!==st.owner?`<button class="secondary" onclick="removeMember('${escAttr(n)}')">삭제</button>`:''}</div>`}).join('');
+  document.getElementById('members').innerHTML=st.members.map(n=>{
+    const isOnline=onlineMembers.includes(n);
+    const setPw=(st.adminPws||{})[n]||(st.memberPws||{})[n]||'';
+    const pwBadge=canAdmin()&&n!==st.owner?` <small class="pill">${setPw?'🔑 PW: '+esc(setPw):'비밀번호 미설정'}</small>`:'';
+    const resetBtn=canAdmin()&&n!==st.owner&&setPw?`<button class="secondary" onclick="resetUserPassword('${escAttr(n)}')">비번 초기화</button>`:'';
+    const delBtn=canAdmin()&&n!==st.owner?`<button class="red" onclick="removeMember('${escAttr(n)}')">삭제</button>`:'';
+    return `<div class="item row"><span>${isOnline?'🟢':'⚪'} ${esc(n)} <small class="pill">${esc((st.guildMembership||{})[n]||'미선택')}</small> ${n===st.owner?'👑 고유관리자':''} ${st.admins.includes(n)&&n!==st.owner?'🛡 운영자':''}${pwBadge}</span><span>${resetBtn}${delBtn}</span></div>`;
+  }).join('');
   document.getElementById('adminManage').innerHTML=role==='owner'?(st.members.filter(n=>n!==st.owner).map(n=>{const isOp=st.admins.includes(n);const pwInfo=isOp&&(st.adminPws||{})[n]?` <small class="pill">PW: ${esc(st.adminPws[n])}</small>`:'';return `<div class="item row"><span>${esc(n)}${pwInfo}</span><button class="${isOp?'red':'green'}" onclick="setAdmin('${escAttr(n)}',${!isOp})">${isOp?'운영자 해제':'운영자 지정'}</button></div>`}).join('')||'<p class="muted">운영자로 지정할 다른 길드원이 아직 없습니다. 길드원이 로그인하면 자동으로 길드원에 추가되며 여기서 운영자로 지정할 수 있습니다.</p>'):'<p class="muted">👑 고유관리자만 하위 운영자를 지정/해제할 수 있습니다.</p>';
 
   document.getElementById('raidCheck').innerHTML=st.members.map(n=>`<button class="secondary" onclick="raidToggle('${escAttr(n)}')">${raidSet.includes(n)?'☑':'□'} ${esc(n)}</button>`).join('');

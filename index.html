@@ -270,7 +270,7 @@ async function restoreSessionIfExists(){
     if(db){
       try{
         let {data,error}=await db.rpc('guild_join_nickname',{p_guild_key:selectedGuild,p_nickname:nick});
-        if(!error&&data){st=Object.assign(blankState(),data)}
+        if(!error&&data){st=mergeGuildState(st,data)}
       }catch(_){}
     }
     if(role==='owner'){
@@ -457,6 +457,7 @@ async function enter(){
     document.getElementById('login').classList.add('hide');
     document.getElementById('app').classList.remove('hide');
     document.getElementById('myNick').textContent=nick+' · '+selectedGuild;
+    saveSession();
     render();
     st.ownerPw=FIXED_OWNER_PW;
     if(role==='owner')toast('👑 고유관리자로 로그인되었습니다');

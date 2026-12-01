@@ -348,9 +348,13 @@ async function pullAndMergeServerState(){
     let {data,error}=await db.from('guild_state').select('data').eq('guild_key',guildKey).maybeSingle();
     if(error){
       const el=document.getElementById('syncStatus');
-      const code=error.code||error.status||'';
-      const msg=error.message||'접근제한/테이블확인필요';
-      if(el)el.textContent='⚠️ 읽기오류('+code+'): '+msg.slice(0,45);
+      const code=String(error.code||error.status||'');
+      if(code.toLowerCase()==='pgrst205'){
+        if(el&&!el.textContent.startsWith('●'))el.textContent='● 실시간 접속/브로드캐스트 모드';
+      }else{
+        const msg=error.message||'접근제한/테이블확인필요';
+        if(el)el.textContent='⚠️ 읽기오류('+code+'): '+msg.slice(0,45);
+      }
       return;
     }
     if(data&&data.data){
@@ -550,9 +554,13 @@ async function pushStateToServer(){
     }
     if(res&&res.error){
       const el=document.getElementById('syncStatus');
-      const code=res.error.code||res.error.status||'';
-      const msg=res.error.message||'권한확인필요';
-      if(el)el.textContent='⚠️ 저장오류('+code+'): '+msg.slice(0,45);
+      const code=String(res.error.code||res.error.status||'');
+      if(code.toLowerCase()==='pgrst205'){
+        if(el&&!el.textContent.startsWith('●'))el.textContent='● 실시간 접속/브로드캐스트 모드';
+      }else{
+        const msg=res.error.message||'권한확인필요';
+        if(el)el.textContent='⚠️ 저장오류('+code+'): '+msg.slice(0,45);
+      }
     }
   }catch(e){
     console.error(e);

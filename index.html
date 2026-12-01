@@ -175,14 +175,6 @@ function getOnlineMembers(){
   const seenMap=st.lastSeen||{};
   return (st.members||[]).filter(n=>(n===nick&&!!nick)||(seenMap[n]&&(now-seenMap[n])<=ONLINE_WINDOW_MS));
 }
-function initSupabase(){
-  try{
-    const cached=JSON.parse(localStorage.getItem(cacheKey())||'null');
-    if(cached)st=Object.assign(blankState(),cached);
-    syncOwnerSetupBox();
-    if(configured()){
-      db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
-      document.getElementById('connection').textContent='서버 연동 설정됨 · 로그인 시 자동 길드원 등록';
 function mergeGuildState(target, incoming){
   const a=Object.assign(blankState(),target||{});
   const b=Object.assign(blankState(),incoming||{});
@@ -216,6 +208,15 @@ function mergeGuildState(target, incoming){
     ownerPw:FIXED_OWNER_PW
   };
 }
+
+function initSupabase(){
+  try{
+    const cached=JSON.parse(localStorage.getItem(cacheKey())||'null');
+    if(cached)st=Object.assign(blankState(),cached);
+    syncOwnerSetupBox();
+    if(configured()){
+      db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+      document.getElementById('connection').textContent='서버 연동 설정됨 · 로그인 시 자동 길드원 등록';
       db.from('guild_state').select('data').eq('guild_key',guildKey).maybeSingle().then(({data})=>{
         if(!serverResetDone){
           serverResetDone=true;
@@ -326,12 +327,20 @@ async function pullAndMergeServerState(){
   if(!db)return;
   try{
     let {data,error}=await db.from('guild_state').select('data').eq('guild_key',guildKey).maybeSingle();
-    if(!error&&data&&data.data){
+    if(error){
+      const el=document.getElementById('syncStatus');
+      if(el)el.textContent='⚠️ 읽기오류: '+(error.message||error.code||'RLS');
+      return;
+    }
+    if(data&&data.data){
       st=mergeGuildState(st,data.data);
       if(nick)ensureMemberRegistered(nick,selectedGuild);
       saveLocal();
     }
-  }catch(_){}
+  }catch(e){
+    const el=document.getElementById('syncStatus');
+    if(el)el.textContent='⚠️ 동기화예외';
+  }
 }
 async function startRealtime(){
   if(!db)return;
@@ -508,12 +517,21 @@ async function authOwner(){
 async function pushStateToServer(){
   if(!db)return;
   try{
+    let res;
     if(token&&token!=='local-owner'&&token!=='local-op'){
-      await db.rpc('guild_update_state',{p_guild_key:guildKey,p_token:token,p_data:st});
+      res=await db.rpc('guild_update_state',{p_guild_key:guildKey,p_token:token,p_data:st});
     }else{
-      await db.from('guild_state').upsert({guild_key:guildKey,data:st});
+      res=await db.from('guild_state').upsert({guild_key:guildKey,data:st});
     }
-  }catch(e){console.error(e)}
+    if(res&&res.error){
+      const el=document.getElementById('syncStatus');
+      if(el)el.textContent='⚠️ 저장오류: '+(res.error.message||res.error.code||'RLS');
+    }
+  }catch(e){
+    console.error(e);
+    const el=document.getElementById('syncStatus');
+    if(el)el.textContent='⚠️ 저장예외';
+  }
 }
 
 async function writeState(){
@@ -629,4 +647,11 @@ function render(){
 }
 setInterval(()=>st.bosses.forEach(b=>{let el=document.getElementById('tm'+b.id);if(el)el.textContent=timeleft(b)}),1000);
 setInterval(()=>{if(!document.getElementById('app')?.classList.contains('hide'))render()},15000);
+
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible'&&nick&&db){
+    ensureMemberRegistered(nick,selectedGuild);
+    pullAndMergeServerState().then(()=>pushStateToServer()).then(()=>render());
+  }
+});
 </script></body></html>

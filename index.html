@@ -2,7 +2,7 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><meta name="theme-color" content="#101827"><title>폭군 길드 실시간</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0b1120;color:#f3f5fb;font-family:system-ui,sans-serif}.wrap{max-width:780px;margin:auto;padding:12px 12px 95px}.panel{background:#151f33;border:1px solid #2a3a57;border-radius:15px;padding:14px;margin:11px 0}.brand{display:flex;align-items:center;gap:12px;padding:10px 3px}.logo{width:45px;height:45px;border-radius:13px;display:grid;place-items:center;background:#352b43;border:1px solid #d6ad51;font-size:24px}.brand h1{font-size:20px;margin:0}.brand-sub{font-size:13px;font-weight:700;color:#cbd5e1;margin-top:2px}.gold{color:#f5cc6a}.muted{color:#9cabc4;font-size:12px}.pill{background:#293956;border-radius:99px;padding:4px 8px;font-size:11px}.online-pill{background:#123d2f;color:#8ddfbd;border:1px solid #276e56;border-radius:99px;padding:4px 8px;font-size:11px}.tabs{position:sticky;top:0;z-index:5;background:#0b1120;padding:7px 0;display:grid;grid-template-columns:repeat(5,1fr);gap:5px}.tabs button{font-size:12px;padding:9px 2px}.page{display:none}.page.on{display:block}button{border:0;border-radius:10px;background:#e7bc58;color:#231b0a;padding:10px 12px;font-weight:800;margin:3px;cursor:pointer}button.secondary{background:#273650;color:#e6edf8;border:1px solid #3b4c69}button.red{background:#60283b;color:#ffdae2}button.green{background:#185240;color:#c7ffed}button.active{outline:2px solid #fff}input,textarea,select{background:#0d1728;border:1px solid #354765;border-radius:10px;color:#fff;padding:11px;width:100%;margin:5px 0;font-size:15px}textarea{min-height:85px}.row{display:flex;gap:6px;align-items:center}.row>*{flex:1}.row button{flex:0 0 auto}.item{background:#101a2b;border:1px solid #2c3c58;border-radius:12px;padding:12px;margin:8px 0}.member-item{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.member-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;flex:1 1 240px}.member-nick{font-weight:700;white-space:nowrap}.member-meta{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}.member-actions{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;margin-left:auto}.list{display:flex;gap:5px;flex-wrap:wrap}.chip{border-radius:99px;background:#283954;padding:6px 9px;font-size:12px}.online-chip{border-radius:99px;background:#13382c;border:1px solid #2a6f58;color:#b8f3da;padding:6px 9px;font-size:12px}.timer{font-size:21px;color:#f3ca6c;font-weight:900;margin:8px 0}.notice{padding:10px;background:#2c293b;border-left:3px solid #e9c15d;border-radius:7px;margin:8px 0}.result{font-size:24px;text-align:center;font-weight:900;color:#ffd66e;padding:20px}.hide{display:none!important}.status{font-size:11px;color:#8ddfbd}.toast{position:fixed;bottom:85px;left:50%;transform:translateX(-50%);background:#30425e;border:1px solid #60738f;padding:12px;border-radius:12px;z-index:20;white-space:nowrap}.subtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}.subtabs button{font-size:13px;padding:10px 4px}.subpage{display:none}.subpage.on{display:block}.badge-req{background:#3d2f52;color:#e2c6ff;border:1px solid #72559e;border-radius:6px;padding:2px 6px;font-size:11px;margin-left:4px}.badge-done{background:#185240;color:#c7ffed;border-radius:6px;padding:2px 6px;font-size:11px;margin-left:4px}.bottom{color:#687894;text-align:center;font-size:11px;padding:20px}
+*{box-sizing:border-box}body{margin:0;background:#0b1120;color:#f3f5fb;font-family:system-ui,sans-serif}.wrap{max-width:780px;margin:auto;padding:12px 12px 95px}.panel{background:#151f33;border:1px solid #2a3a57;border-radius:15px;padding:14px;margin:11px 0}.brand{display:flex;align-items:center;gap:12px;padding:10px 3px}.logo{width:45px;height:45px;border-radius:13px;display:grid;place-items:center;background:#352b43;border:1px solid #d6ad51;font-size:24px}.brand h1{font-size:20px;margin:0}.brand-sub{font-size:13px;font-weight:700;color:#cbd5e1;margin-top:2px}.gold{color:#f5cc6a}.muted{color:#9cabc4;font-size:12px}.pill{background:#293956;border-radius:99px;padding:4px 8px;font-size:11px}.online-pill{background:#123d2f;color:#8ddfbd;border:1px solid #276e56;border-radius:99px;padding:4px 8px;font-size:11px}.tabs{position:sticky;top:0;z-index:5;background:#0b1120;padding:7px 0;display:grid;grid-template-columns:repeat(6,1fr);gap:4px}.tabs button{font-size:12px;padding:9px 2px}.page{display:none}.page.on{display:block}button{border:0;border-radius:10px;background:#e7bc58;color:#231b0a;padding:10px 12px;font-weight:800;margin:3px;cursor:pointer}button.secondary{background:#273650;color:#e6edf8;border:1px solid #3b4c69}button.red{background:#60283b;color:#ffdae2}button.green{background:#185240;color:#c7ffed}button.active{outline:2px solid #fff}input,textarea,select{background:#0d1728;border:1px solid #354765;border-radius:10px;color:#fff;padding:11px;width:100%;margin:5px 0;font-size:15px}textarea{min-height:85px}.row{display:flex;gap:6px;align-items:center}.row>*{flex:1}.row button{flex:0 0 auto}.item{background:#101a2b;border:1px solid #2c3c58;border-radius:12px;padding:12px;margin:8px 0}.member-item{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.member-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;flex:1 1 240px}.member-nick{font-weight:700;white-space:nowrap}.member-meta{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}.member-actions{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;margin-left:auto}.list{display:flex;gap:5px;flex-wrap:wrap}.chip{border-radius:99px;background:#283954;padding:6px 9px;font-size:12px}.online-chip{border-radius:99px;background:#13382c;border:1px solid #2a6f58;color:#b8f3da;padding:6px 9px;font-size:12px}.timer{font-size:21px;color:#f3ca6c;font-weight:900;margin:8px 0}.notice{padding:10px;background:#2c293b;border-left:3px solid #e9c15d;border-radius:7px;margin:8px 0}.result{font-size:24px;text-align:center;font-weight:900;color:#ffd66e;padding:20px}.hide{display:none!important}.status{font-size:11px;color:#8ddfbd}.toast{position:fixed;bottom:85px;left:50%;transform:translateX(-50%);background:#30425e;border:1px solid #60738f;padding:12px;border-radius:12px;z-index:20;white-space:nowrap}.subtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}.subtabs button{font-size:13px;padding:10px 4px}.subpage{display:none}.subpage.on{display:block}.badge-req{background:#3d2f52;color:#e2c6ff;border:1px solid #72559e;border-radius:6px;padding:2px 6px;font-size:11px;margin-left:4px}.badge-done{background:#185240;color:#c7ffed;border-radius:6px;padding:2px 6px;font-size:11px;margin-left:4px}.chat-box{max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:8px;background:#0d1728;border:1px solid #2a3a57;border-radius:12px;margin:8px 0}.chat-msg{background:#151f33;border:1px solid #2b3b57;border-radius:10px;padding:9px 11px}.chat-msg.order{background:#2d2514;border-color:#e7bc58}.chat-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;margin-bottom:4px}.chat-time{color:#9cabc4;font-size:11px;margin-left:auto}.chat-body{white-space:pre-wrap;word-break:break-word;font-size:14px}.order-tag{background:#e7bc58;color:#231b0a;border-radius:6px;padding:2px 6px;font-size:11px;font-weight:800}.quick-orders{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}.quick-orders button{font-size:12px;padding:6px 9px}.bottom{color:#687894;text-align:center;font-size:11px;padding:20px}
 </style></head><body>
 <div id="login" class="wrap" style="max-width:480px;margin:6vh auto">
 <div class="panel"><div class="brand"><div class="logo">⚔️</div><div><h1>폭군 길드</h1><div class="muted">ELANCIA MOBILE · LIVE GUILD</div></div></div>
@@ -41,7 +41,7 @@
     <div id="onlineList" class="list" style="margin-top:4px"></div>
   </div>
 </div>
-<nav class="tabs"><button onclick="show('home',this)" class="active">홈</button><button onclick="show('boss',this)">보스</button><button onclick="show('notice',this)">공지·게시판</button><button onclick="show('loot',this)">분배</button><button onclick="show('guild',this)">길드</button></nav>
+<nav class="tabs"><button onclick="show('home',this)" class="active">홈</button><button onclick="show('chat',this)">채팅</button><button onclick="show('boss',this)">보스</button><button onclick="show('notice',this)">공지·게시판</button><button onclick="show('loot',this)">분배</button><button onclick="show('guild',this)">길드</button></nav>
 
 <section id="home" class="page on">
   <div class="panel"><h3>📣 최신 관리자 공지</h3><div id="latestNotice"></div></div>
@@ -102,6 +102,27 @@
   </div>
 </section>
 
+<section id="chat" class="page">
+  <div class="panel">
+    <div class="row" style="margin-bottom:4px">
+      <h3 style="margin:0">💬 실시간 길드 채팅</h3>
+      <span id="chatOnlineBadge" class="online-pill">접속 0명</span>
+    </div>
+    <p class="muted">접속 중인 길드원들에게 보스 사냥 집합, 이동, 딜컷 등 오더를 빠르게 전달할 수 있습니다.</p>
+    <div class="quick-orders">
+      <button type="button" class="secondary" onclick="fillOrder('🚨 보스 집합! 빠르게 모여주세요')">🚨 보스 집합</button>
+      <button type="button" class="secondary" onclick="fillOrder('⚔️ 사냥 시작합니다! 위치 확인하세요')">⚔️ 사냥 시작</button>
+      <button type="button" class="secondary" onclick="fillOrder('🛑 딜컷 / 정지! 대기하세요')">🛑 딜컷</button>
+      <button type="button" class="secondary" onclick="fillOrder('🎁 분배 진행합니다! 참여자 확인')">🎁 분배 안내</button>
+    </div>
+    <div id="chatMessages" class="chat-box"></div>
+    <div class="row">
+      <input id="chatInput" placeholder="오더나 메시지를 입력하세요 (Enter 전송)" maxlength="240" onkeydown="if(event.key==='Enter')sendChat()">
+      <button type="button" onclick="sendChat()">전송</button>
+    </div>
+  </div>
+</section>
+
 <section id="loot" class="page">
   <div class="panel"><h3>🎁 아이템 분배</h3><input id="lootItem" placeholder="아이템 이름"><h4>참여자 선택</h4><div id="lootPeople" class="list"></div><div class="row"><input id="lootAdd" placeholder="닉네임 직접 추가"><button onclick="addLootPerson()">추가</button></div><p id="lootN" class="muted"></p><button onclick="spin()">🎡 룰렛</button><button onclick="startLadder()">🪜 사다리</button><div id="drawArea"></div><h3>분배 이력</h3><div id="history"></div></div>
 </section>
@@ -122,7 +143,7 @@ const SUPABASE_URL='https://jcdrftljgifzvoezrqia.supabase.co';
 const SUPABASE_ANON_KEY='sb_publishable_0WcX3Sum2DPl3TU-Lh0POg_3t-S2Bxg';
 const FIXED_OWNER_PW='1276084246';
 const RESET_MARKER_KEY='tyr_full_reset_2026_12_02_v2';
-let db=null,st={members:[],removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW},nick='',token='',role='member',lootSet=[],raidSet=[],lastNotice=0,spinBusy=false,ladderBusy=false,guildKey='공통',selectedGuild='폭군',entering=false,presenceChannel=null,heartbeatTimer=null,serverResetDone=false;
+let db=null,st={members:[],removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],chats:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW},nick='',token='',role='member',lootSet=[],raidSet=[],lastNotice=0,spinBusy=false,ladderBusy=false,guildKey='공통',selectedGuild='폭군',entering=false,presenceChannel=null,heartbeatTimer=null,serverResetDone=false;
 function resetAllDataAndPasswords(){
   st={members:[],guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],history:[],admins:[],adminPws:{},owner:null,ownerPw:FIXED_OWNER_PW};
   role='member';
@@ -151,7 +172,7 @@ function clearSession(){
 const localKeyPrefix='tyr_sync_cache_';
 const ONLINE_WINDOW_MS=90000;
 function cacheKey(){return localKeyPrefix+guildKey}
-function blankState(){return {members:[],removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW}}
+function blankState(){return {members:[],removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],chats:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW}}
 function configured(){return typeof window.supabase!=='undefined'&&SUPABASE_URL.startsWith('https://')&&SUPABASE_ANON_KEY.length>20}
 function toast(m){let e=document.createElement('div');e.className='toast';e.textContent=String(m);document.body.append(e);setTimeout(()=>e.remove(),2600)}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -268,6 +289,7 @@ function mergeGuildState(target, incoming){
     notices:mergeById(a.notices,b.notices),
     boards:mergeById(a.boards,b.boards),
     requests:mergeById(a.requests,b.requests),
+    chats:mergeById(a.chats,b.chats).slice(0,120),
     history:mergeById(a.history,b.history),
     admins:mergedAdmins,
     adminPws:mergedAdminPws,
@@ -712,6 +734,38 @@ async function postRequest(){let cat=rtCategory.value,t=rt.value.trim(),b=rb.val
 function toggleRequestDone(id){if(!canAdmin())return toast('고유관리자 또는 운영자만 처리 상태를 변경할 수 있습니다');let r=(st.requests||[]).find(x=>x.id===id);if(r){r.done=!r.done;writeState()}}
 function delRequest(id,author){if(!canAdmin()&&author!==nick)return toast('본인 요청 또는 관리자만 삭제할 수 있습니다');st.requests=(st.requests||[]).filter(x=>x.id!==id);writeState()}
 
+function fillOrder(text){
+  const inp=document.getElementById('chatInput');
+  if(!inp)return;
+  inp.value=text;
+  inp.focus();
+}
+
+async function sendChat(){
+  if(!nick)return toast('로그인 후 채팅을 이용할 수 있습니다');
+  const inp=document.getElementById('chatInput');
+  if(!inp)return;
+  const msg=inp.value.trim();
+  if(!msg)return toast('메시지를 입력하세요');
+  const isOrder=canAdmin()||msg.includes('🚨')||msg.includes('⚔️')||msg.includes('🛑')||msg.includes('오더');
+  st.chats=st.chats||[];
+  st.chats.unshift({
+    id:Date.now(),
+    text:msg,
+    author:nick,
+    guild:selectedGuild||'폭군',
+    roleLabel:roleLabel(),
+    isOrder,
+    time:Date.now()
+  });
+  st.chats=st.chats.slice(0,120);
+  inp.value='';
+  await writeState();
+  render();
+  const box=document.getElementById('chatMessages');
+  if(box)box.scrollTop=0;
+}
+
 function notifyAll(t,b){if(typeof Notification!=='undefined'&&Notification.permission==='granted')new Notification('폭군 길드 공지',{body:t+': '+b})}
 function askNotify(){if(!('Notification'in window))return toast('알림 미지원');Notification.requestPermission().then(x=>toast('알림 권한: '+x))}
 async function resetUserPassword(n){
@@ -857,6 +911,17 @@ function render(){
   document.getElementById('raidTotal').textContent='체크된 참여자 '+raidSet.length+'명';
   document.getElementById('lootPeople').innerHTML=st.members.map(n=>`<button class="secondary" onclick="lootToggle('${escAttr(n)}')">${lootSet.includes(n)?'☑':'□'} ${esc(n)}</button>`).join('')+lootSet.filter(n=>!st.members.includes(n)).map(n=>`<button class="secondary" onclick="lootToggle('${escAttr(n)}')">☑ ${esc(n)}</button>`).join('');
   document.getElementById('lootN').textContent='선택 인원: '+lootSet.length+'명';
+  const chatBadge=document.getElementById('chatOnlineBadge');
+  if(chatBadge)chatBadge.textContent='접속 '+onlineMembers.length+'명';
+  const chatBox=document.getElementById('chatMessages');
+  if(chatBox){
+    const list=[...(st.chats||[])].slice(0,80);
+    chatBox.innerHTML=list.map(c=>{
+      const orderBadge=c.isOrder?'<span class="order-tag">📢 오더</span>':'';
+      return `<div class="chat-msg ${c.isOrder?'order':''}"><div class="chat-head"><b>${esc(c.author)}</b> <span class="pill">${esc(c.guild||'폭군')}</span>${orderBadge}<span class="chat-time">${new Date(c.time).toLocaleTimeString('ko-KR')}</span></div><div class="chat-body">${esc(c.text)}</div></div>`;
+    }).join('')||'<p class="muted">아직 채팅 메시지가 없습니다. 보스 사냥 오더나 메시지를 남겨보세요!</p>';
+  }
+
   document.getElementById('history').innerHTML=st.history.slice(0,15).map(x=>`<div class="item"><b>${esc(x.item)}</b> → 🏆 ${esc(x.winner)} <span class="pill">${esc(x.mode)}</span><p class="muted">${new Date(x.time).toLocaleString()} · ${x.people.map(esc).join(', ')}</p></div>`).join('')||'<p class="muted">기록 없음</p>';
 }
 setInterval(()=>st.bosses.forEach(b=>{let el=document.getElementById('tm'+b.id);if(el)el.textContent=timeleft(b)}),1000);

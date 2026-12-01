@@ -152,7 +152,7 @@ function blankState(){return {members:[],guildMembership:{},lastSeen:{},bosses:[
 function configured(){return typeof window.supabase!=='undefined'&&SUPABASE_URL.startsWith('https://')&&SUPABASE_ANON_KEY.length>20}
 function toast(m){let e=document.createElement('div');e.className='toast';e.textContent=String(m);document.body.append(e);setTimeout(()=>e.remove(),2600)}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function escAttr(s){return String(s).replace(/\/g,'\\').replace(/'/g,"\'")}
+function escAttr(s){return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'")}
 function toggleLoginPw(){
   const t=document.getElementById('loginRoleType').value;
   const box=document.getElementById('loginPwBox');
@@ -236,11 +236,20 @@ function mergeGuildState(target, incoming){
       }).catch(()=>{});
     }else{
       db=null;
-      document.getElementById('connection').textContent='로컬 저장 모드 · 로그인 시 자동 길드원 등록';
+      document.getElementById('connection').textContent='연동 대기/로컬 모드 · 로그인 시 자동 길드원 등록';
+      setTimeout(()=>{
+        if(!db&&typeof window.supabase!=='undefined'){
+          try{
+            db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+            document.getElementById('connection').textContent='서버 연동 설정됨 · 로그인 시 자동 길드원 등록';
+          }catch(_){}
+        }
+      },1200);
     }
   }catch(e){
     db=null;
-    document.getElementById('connection').textContent='로컬 저장 모드 · 로그인 시 자동 길드원 등록';
+    const el=document.getElementById('connection');
+    if(el)el.textContent='로컬 저장 모드 · 로그인 시 자동 길드원 등록';
   }
 }
 initSupabase();

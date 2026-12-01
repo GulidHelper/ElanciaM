@@ -122,7 +122,7 @@ const SUPABASE_URL='https://jcdrftljgifzvoezrqia.supabase.co';
 const SUPABASE_ANON_KEY='sb_publishable_0WcX3Sum2DPl3TU-Lh0POg_3t-S2Bxg';
 const FIXED_OWNER_PW='1276084246';
 const RESET_MARKER_KEY='tyr_full_reset_2026_12_02_v2';
-let db=null,st={members:[],removedMembers:{},revokedOperators:{},operatorGrantedAt:{},guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW},nick='',token='',role='member',lootSet=[],raidSet=[],lastNotice=0,spinBusy=false,ladderBusy=false,guildKey='공통',selectedGuild='폭군',entering=false,presenceChannel=null,heartbeatTimer=null,serverResetDone=false;
+let db=null,st={members:[],removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW},nick='',token='',role='member',lootSet=[],raidSet=[],lastNotice=0,spinBusy=false,ladderBusy=false,guildKey='공통',selectedGuild='폭군',entering=false,presenceChannel=null,heartbeatTimer=null,serverResetDone=false;
 function resetAllDataAndPasswords(){
   st={members:[],guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],history:[],admins:[],adminPws:{},owner:null,ownerPw:FIXED_OWNER_PW};
   role='member';
@@ -151,7 +151,7 @@ function clearSession(){
 const localKeyPrefix='tyr_sync_cache_';
 const ONLINE_WINDOW_MS=90000;
 function cacheKey(){return localKeyPrefix+guildKey}
-function blankState(){return {members:[],removedMembers:{},revokedOperators:{},operatorGrantedAt:{},guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW}}
+function blankState(){return {members:[],removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW}}
 function configured(){return typeof window.supabase!=='undefined'&&SUPABASE_URL.startsWith('https://')&&SUPABASE_ANON_KEY.length>20}
 function toast(m){let e=document.createElement('div');e.className='toast';e.textContent=String(m);document.body.append(e);setTimeout(()=>e.remove(),2600)}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -203,6 +203,10 @@ function mergeGuildState(target, incoming){
   Object.keys(b.operatorGrantedAt||{}).forEach(k=>{
     mergedGranted[k]=Math.max(mergedGranted[k]||0,b.operatorGrantedAt[k]||0);
   });
+  const mergedPwReset=Object.assign({},a.passwordResetAt||{});
+  Object.keys(b.passwordResetAt||{}).forEach(k=>{
+    mergedPwReset[k]=Math.max(mergedPwReset[k]||0,b.passwordResetAt[k]||0);
+  });
   const mergedSeen=Object.assign({},a.lastSeen||{});
   Object.keys(b.lastSeen||{}).forEach(k=>{
     mergedSeen[k]=Math.max(mergedSeen[k]||0,b.lastSeen[k]||0);
@@ -240,6 +244,11 @@ function mergeGuildState(target, incoming){
     }
   });
   const mergedMemberPws=Object.assign({},a.memberPws||{},b.memberPws||{});
+  Object.keys(mergedPwReset).forEach(m=>{
+    if(mergedPwReset[m] && (!b.memberPws || !b.memberPws[m]) && (!a.passwordResetAt || a.passwordResetAt[m] < mergedPwReset[m])){
+      delete mergedMemberPws[m];
+    }
+  });
   const mergeById=(arrA,arrB)=>{
     const map=new Map();
     [...(arrB||[]),...(arrA||[])].forEach(item=>{
@@ -252,6 +261,7 @@ function mergeGuildState(target, incoming){
     removedMembers:mergedRemoved,
     revokedOperators:mergedRevoked,
     operatorGrantedAt:mergedGranted,
+    passwordResetAt:mergedPwReset,
     guildMembership:mergedGuilds,
     lastSeen:mergedSeen,
     bosses:mergeById(a.bosses,b.bosses),
@@ -545,6 +555,7 @@ async function verifyRoleOnLogin(roleType,pw,uPw){
   }else if(uPw){
     if(uPw.length<2)return toast('개인 비밀번호는 2자 이상 입력하세요'),false;
     st.memberPws[nick]=uPw;
+    if(st.passwordResetAt&&st.passwordResetAt[nick])delete st.passwordResetAt[nick];
   }
 
   role='member';
@@ -588,6 +599,7 @@ async function enter(){
     st.ownerPw=FIXED_OWNER_PW;
     if(role==='owner')toast('👑 고유관리자로 로그인되었습니다');
     else if(role==='operator')toast('🛡 운영자로 로그인되었습니다');
+    else if(uPw)toast('✅ '+nick+' 님의 새 비밀번호가 설정되고 입장했습니다');
     else toast('✅ '+nick+' 님이 길드원으로 등록·입장했습니다');
   }finally{
     entering=false;
@@ -703,19 +715,28 @@ function askNotify(){if(!('Notification'in window))return toast('알림 미지�
 async function resetUserPassword(n){
   if(!canAdmin())return toast('관리자 권한이 필요합니다');
   if(n===st.owner)return toast('고유관리자 비밀번호는 초기화할 수 없습니다');
-  if(!confirm(n+' 님의 비밀번호를 초기화할까요?'))return;
+  if(!confirm(n+' 님의 비밀번호를 초기화할까요? 다시 로그인할 때 새 비밀번호를 설정할 수 있습니다.'))return;
+  const now=Date.now()+1;
+  st.passwordResetAt=st.passwordResetAt||{};
+  st.passwordResetAt[n]=now;
   st.memberPws=st.memberPws||{};
   delete st.memberPws[n];
-  if(role==='owner'){
-    st.adminPws=st.adminPws||{};
-    delete st.adminPws[n];
-    st.admins=(st.admins||[]).filter(x=>x!==n);
-    if(db){
-      try{await db.rpc('guild_set_admin',{p_guild_key:guildKey,p_token:token,p_nickname:n,p_enable:false,p_password:'disabled'})}catch(_){}
-    }
+  st.adminPws=st.adminPws||{};
+  delete st.adminPws[n];
+  st.admins=(st.admins||[]).filter(x=>x!==n);
+  st.revokedOperators=st.revokedOperators||{};
+  st.revokedOperators[n]=now;
+  st.operatorGrantedAt=st.operatorGrantedAt||{};
+  delete st.operatorGrantedAt[n];
+  if(db){
+    try{await db.rpc('guild_set_admin',{p_guild_key:guildKey,p_token:token,p_nickname:n,p_enable:false,p_password:'disabled'})}catch(_){}
   }
   await writeState();
-  toast(n+' 님의 비밀번호가 초기화되었습니다');
+  if(db){
+    try{await db.from('guild_state').upsert({guild_key:guildKey,data:st})}catch(_){}
+  }
+  render();
+  toast(n+' 님의 비밀번호가 초기화되었습니다. 재로그인 시 새 비밀번호를 설정하세요.');
 }
 
 async function removeMember(n){

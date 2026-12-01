@@ -7,7 +7,7 @@
 <div id="login" class="wrap" style="max-width:480px;margin:8vh auto">
 <div class="panel"><div class="brand"><div class="logo">⚔️</div><div><h1>폭군 길드</h1><div class="muted">ELANCIA MOBILE · LIVE GUILD</div></div></div>
 <h2>길드 선택 후 입장</h2><p class="muted">폭군/폭군2는 소속 표시용입니다. 모든 길드 데이터는 통합 공유됩니다. 길드를 선택하고 게임 닉네임을 입력하세요.</p><select id="guildChoice"><option value="폭군">⚔️ 폭군</option><option value="폭군2">🛡️ 폭군2</option></select><input id="nick" placeholder="게임 닉네임" maxlength="24">
-<button style="width:100%" onclick="enter()">입장 / 가입</button><p id="connection" class="muted">연동 설정 상태 확인 중</p>
+<button id="enterBtn" style="width:100%" onclick="enter()">입장 / 가입</button><p id="connection" class="muted">연동 설정 상태 확인 중</p>
 <div id="ownerSetup" class="hide"><hr><h3>최초 길드장 설정</h3><p class="muted">선택한 길드에서 최초로 설정한 닉네임이 길드장이 됩니다. 두 길드 모두 관리하려면 각각 길드장 설정을 해주세요.</p><input id="ownerPass" type="password" placeholder="길드장 비밀번호 (8자 이상)"><button onclick="setupOwner()">길드장 등록</button></div>
 <div id="ownerLogin" class="hide"><p class="muted">길드장 권한이 필요한 작업은 로그인으로 인증하세요.</p><input id="ownerPwLogin" type="password" placeholder="길드장 비밀번호"><button onclick="ownerLogin()">길드장 로그인</button></div>
 </div></div>
@@ -25,22 +25,125 @@
 <script>
 const SUPABASE_URL='https://jcdrftljgifzvoezrqia.supabase.co';
 const SUPABASE_ANON_KEY='sb_publishable_0WcX3Sum2DPl3TU-Lh0POg_3t-S2Bxg';
-let db=null,st={members:[],guildMembership:{},bosses:[],notices:[],history:[],admins:[],owner:null},nick='',token='',role='member',lootSet=[],raidSet=[],lastNotice=0,spinBusy=false,ladderBusy=false,guildKey='공통',selectedGuild='폭군';
+let db=null,st={members:[],guildMembership:{},bosses:[],notices:[],history:[],admins:[],owner:null},nick='',token='',role='member',lootSet=[],raidSet=[],lastNotice=0,spinBusy=false,ladderBusy=false,guildKey='공통',selectedGuild='폭군',entering=false;
 const localKeyPrefix='tyr_sync_cache_';
 function cacheKey(){return localKeyPrefix+guildKey}
 function blankState(){return {members:[],guildMembership:{},bosses:[],notices:[],history:[],admins:[],owner:null}}
-function configured(){return SUPABASE_URL.startsWith('https://')&&SUPABASE_ANON_KEY.length>30}
-if(configured()){db=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);document.getElementById('connection').textContent='서버 연동 설정됨 · 길드 선택 후 접속'}else{document.getElementById('connection').textContent='서버 연결 설정 전 · 오프라인 미리보기 모드';st=JSON.parse(localStorage.getItem(cacheKey())||'null')||st;document.getElementById('ownerSetup').classList.add('hide')}
-function toast(m){let e=document.createElement('div');e.className='toast';e.textContent=m;document.body.append(e);setTimeout(()=>e.remove(),2500)}
+function configured(){return typeof window.supabase!=='undefined'&&SUPABASE_URL.startsWith('https://')&&SUPABASE_ANON_KEY.length>20}
+function toast(m){let e=document.createElement('div');e.className='toast';e.textContent=String(m);document.body.append(e);setTimeout(()=>e.remove(),2600)}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function saveLocal(){localStorage.setItem(cacheKey(),JSON.stringify(st));render()}
-async function startRealtime(){try{let {data,error}=await db.from('guild_state').select('data').eq('guild_key',guildKey).maybeSingle();if(error)throw error;if(data){st=data.data;if(!st.owner)document.getElementById('ownerSetup').classList.remove('hide')}else{st=blankState();document.getElementById('ownerSetup').classList.remove('hide')}document.getElementById('syncStatus').textContent='● 서버 연결';render();db.channel('guild-live-'+guildKey).on('postgres_changes',{event:'*',schema:'public',table:'guild_state',filter:'guild_key=eq.'+guildKey},payload=>{if(payload.new?.data){let incoming=payload.new.data;let latest=incoming.notices?.[0];if(latest&&latest.id>lastNotice&&latest.author!==nick){lastNotice=latest.id;toast('📢 새 공지: '+latest.title);if(Notification.permission==='granted')new Notification(guildKey+' 공지',{body:latest.title+' · '+latest.body})}st=incoming;render()}}).subscribe(status=>document.getElementById('syncStatus').textContent=status==='SUBSCRIBED'?'● 실시간 연결':'연결: '+status)}catch(e){document.getElementById('syncStatus').textContent='서버 준비 필요';console.error(e)}}
-async function enter(){selectedGuild=document.getElementById('guildChoice').value;guildKey='공통';nick=document.getElementById('nick').value.trim();if(!nick)return toast('닉네임 입력');document.getElementById('guildTitle').textContent='폭군 통합 길드 · '+selectedGuild+' 소속';if(db){st=blankState();let {data,error}=await db.rpc('guild_join_nickname',{p_guild_key:selectedGuild,p_nickname:nick});if(error)return toast(error.message);if(data)st=data;await startRealtime()}else{st=JSON.parse(localStorage.getItem(cacheKey())||'null')||blankState();if(!st.members.includes(nick))st.members.push(nick);st.guildMembership=st.guildMembership||{};st.guildMembership[nick]=selectedGuild;saveLocal();if(!st.owner)document.getElementById('ownerSetup').classList.remove('hide')}document.getElementById('login').classList.add('hide');document.getElementById('app').classList.remove('hide');document.getElementById('myNick').textContent=nick+' · '+selectedGuild;render();if(st.owner===nick)document.getElementById('ownerLogin').classList.remove('hide')}
-async function setupOwner(){if(!nick)nick=document.getElementById('nick').value.trim();let pw=document.getElementById('ownerPass').value;if(!nick||pw.length<8)return toast('닉네임 입력 후 비밀번호 8자 이상');if(!db){st.owner=nick;st.admins=[nick];saveLocal();role='owner';toast('미리보기: 길드장 설정 완료');return}let {data,error}=await db.rpc('guild_setup_owner',{p_guild_key:guildKey,p_nickname:nick,p_password:pw});if(error)return toast(error.message);token=data;role='owner';st.owner=nick;st.admins=[nick];toast('최초 길드장 등록 성공');document.getElementById('ownerSetup').classList.add('hide');render()}
-async function ownerLogin(){let pw=document.getElementById('ownerPwLogin').value;if(!db)return toast('오프라인 모드에서는 서버 인증 불가');let {data,error}=await db.rpc('guild_owner_login',{p_guild_key:guildKey,p_nickname:nick,p_password:pw});if(error)return toast(error.message);token=data;role='owner';toast('길드장 인증 완료');render()}
-async function authAdmin(){if(role==='owner'||role==='admin')return toast('이미 관리자 권한입니다');let pw=prompt('관리자 인증 비밀번호');if(!pw)return; if(!db){if(pw==='7777'){role='admin';render();toast('데모 관리자')}return}let {data,error}=await db.rpc('guild_admin_login',{p_guild_key:guildKey,p_nickname:nick,p_password:pw});if(error)return toast(error.message);token=data;role='admin';render();toast('관리자 인증 완료')}
+function escAttr(s){return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'")}
+function saveLocal(){try{localStorage.setItem(cacheKey(),JSON.stringify(st))}catch(_){}render()}
+function initSupabase(){
+  try{
+    if(configured()){
+      db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+      document.getElementById('connection').textContent='서버 연동 설정됨 · 길드 선택 후 접속';
+    }else{
+      db=null;
+      document.getElementById('connection').textContent='로컬 저장 모드 · 길드 선택 후 접속';
+      st=JSON.parse(localStorage.getItem(cacheKey())||'null')||blankState();
+      document.getElementById('ownerSetup').classList.add('hide');
+    }
+  }catch(e){
+    db=null;
+    document.getElementById('connection').textContent='로컬 저장 모드 (SDK 폴백) · 길드 선택 후 접속';
+    console.error(e);
+  }
+}
+initSupabase();
+setTimeout(()=>{
+  const connEl=document.getElementById('connection');
+  if(connEl&&connEl.textContent==='연동 설정 상태 확인 중'){
+    initSupabase();
+  }
+},800);
+
+async function startRealtime(){
+  if(!db)return;
+  try{
+    let {data,error}=await db.from('guild_state').select('data').eq('guild_key',guildKey).maybeSingle();
+    if(error)throw error;
+    if(data&&data.data){st=Object.assign(blankState(),data.data)}
+    if(!st.owner)document.getElementById('ownerSetup').classList.remove('hide');
+    document.getElementById('syncStatus').textContent='● 서버 연결';
+    render();
+    db.channel('guild-live-'+guildKey).on('postgres_changes',{event:'*',schema:'public',table:'guild_state',filter:'guild_key=eq.'+guildKey},payload=>{
+      if(payload.new?.data){
+        let incoming=Object.assign(blankState(),payload.new.data);
+        let latest=incoming.notices?.[0];
+        if(latest&&latest.id>lastNotice&&latest.author!==nick){
+          lastNotice=latest.id;
+          toast('📢 새 공지: '+latest.title);
+          if(typeof Notification!=='undefined'&&Notification.permission==='granted')new Notification(guildKey+' 공지',{body:latest.title+' · '+latest.body});
+        }
+        st=incoming;
+        render();
+      }
+    }).subscribe(status=>document.getElementById('syncStatus').textContent=status==='SUBSCRIBED'?'● 실시간 연결':'연결: '+status);
+  }catch(e){
+    document.getElementById('syncStatus').textContent='로컬/RPC 대기';
+    console.error(e);
+  }
+}
+
+function joinLocalFallback(){
+  st=JSON.parse(localStorage.getItem(cacheKey())||'null')||blankState();
+  if(!st.members.includes(nick))st.members.push(nick);
+  st.guildMembership=st.guildMembership||{};
+  st.guildMembership[nick]=selectedGuild;
+  saveLocal();
+  if(!st.owner)document.getElementById('ownerSetup').classList.remove('hide');
+}
+
+async function enter(){
+  if(entering)return;
+  selectedGuild=document.getElementById('guildChoice').value;
+  guildKey='공통';
+  nick=document.getElementById('nick').value.trim();
+  if(!nick)return toast('닉네임을 입력하세요');
+  entering=true;
+  const btn=document.getElementById('enterBtn');
+  if(btn)btn.disabled=true;
+  try{
+    document.getElementById('guildTitle').textContent='폭군 통합 길드 · '+selectedGuild+' 소속';
+    if(!db)initSupabase();
+    if(db){
+      st=blankState();
+      let {data,error}=await db.rpc('guild_join_nickname',{p_guild_key:selectedGuild,p_nickname:nick});
+      if(error){
+        toast('서버 함수 확인 필요: '+error.message);
+        joinLocalFallback();
+      }else{
+        if(data)st=Object.assign(blankState(),data);
+        if(!st.members.includes(nick))st.members.push(nick);
+        st.guildMembership=st.guildMembership||{};
+        st.guildMembership[nick]=selectedGuild;
+        if(!st.owner)document.getElementById('ownerSetup').classList.remove('hide');
+        await startRealtime();
+      }
+    }else{
+      joinLocalFallback();
+    }
+    document.getElementById('login').classList.add('hide');
+    document.getElementById('app').classList.remove('hide');
+    document.getElementById('myNick').textContent=nick+' · '+selectedGuild;
+    render();
+    if(st.owner===nick)document.getElementById('ownerLogin').classList.remove('hide');
+  }catch(e){
+    toast('입장 처리 중 오류: '+(e?.message||e));
+    console.error(e);
+  }finally{
+    entering=false;
+    if(btn)btn.disabled=false;
+  }
+}
+
+async function setupOwner(){if(!nick)nick=document.getElementById('nick').value.trim();let pw=document.getElementById('ownerPass').value;if(!nick||pw.length<8)return toast('닉네임 입력 후 비밀번호 8자 이상');if(!db){st.owner=nick;st.admins=[nick];saveLocal();role='owner';toast('길드장 설정 완료');return}let {data,error}=await db.rpc('guild_setup_owner',{p_guild_key:guildKey,p_nickname:nick,p_password:pw});if(error)return toast(error.message);token=data;role='owner';st.owner=nick;st.admins=[nick];toast('최초 길드장 등록 성공');document.getElementById('ownerSetup').classList.add('hide');render()}
+async function ownerLogin(){let pw=document.getElementById('ownerPwLogin').value;if(!db)return toast('서버 연결 후 인증 가능');let {data,error}=await db.rpc('guild_owner_login',{p_guild_key:guildKey,p_nickname:nick,p_password:pw});if(error)return toast(error.message);token=data;role='owner';toast('길드장 인증 완료');render()}
+async function authAdmin(){if(role==='owner'||role==='admin')return toast('이미 관리자 권한입니다');let pw=prompt('관리자 인증 비밀번호');if(!pw)return;if(!db){if(pw==='7777'){role='admin';render();toast('데모 관리자')}return}let {data,error}=await db.rpc('guild_admin_login',{p_guild_key:guildKey,p_nickname:nick,p_password:pw});if(error)return toast(error.message);token=data;role='admin';render();toast('관리자 인증 완료')}
 async function authOwner(){if(role==='owner')return toast('길드장 권한 활성');let pw=prompt('길드장 비밀번호');if(!pw)return;if(!db)return toast('서버 연결 후 인증');let {data,error}=await db.rpc('guild_owner_login',{p_guild_key:guildKey,p_nickname:nick,p_password:pw});if(error)return toast(error.message);token=data;role='owner';render();toast('길드장 인증 완료')}
-async function writeState(){if(!db){saveLocal();return}if(!token)return toast('이 작업은 관리자 인증이 필요합니다');let {error}=await db.rpc('guild_update_state',{p_guild_key:guildKey,p_token:token,p_data:st});if(error){toast('저장 실패: '+error.message);return}render()}
+async function writeState(){if(!db){saveLocal();return}if(!token){saveLocal();return toast('로컬 반영됨 · 서버 저장은 관리자 인증 필요')}let {error}=await db.rpc('guild_update_state',{p_guild_key:guildKey,p_token:token,p_data:st});if(error){toast('저장 실패: '+error.message);return}render()}
 function leave(){nick='';token='';role='member';st=blankState();guildKey='공통';selectedGuild='폭군';document.getElementById('app').classList.add('hide');document.getElementById('login').classList.remove('hide');document.getElementById('ownerSetup').classList.add('hide');document.getElementById('ownerLogin').classList.add('hide')}
 function show(id,btn){document.querySelectorAll('.page').forEach(x=>x.classList.remove('on'));document.getElementById(id).classList.add('on');document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));btn?.classList.add('active');render()}
 function roleLabel(){return role==='owner'?'👑 길드장':role==='admin'?'🛡 관리자':'길드원'}
@@ -51,9 +154,8 @@ function bossJoin(id,n){let b=st.bosses.find(x=>x.id===id);b.participants=b.part
 function deleteBoss(id){if(!canAdmin())return;st.bosses=st.bosses.filter(x=>x.id!==id);writeState()}
 function timeleft(b){if(!b.last)return'처치 기록 없음';let ms=b.last+b.cooldown-Date.now();if(ms<=0)return'🔥 출현 가능';let s=Math.floor(ms/1000);return `${Math.floor(s/3600)}시간 ${Math.floor(s%3600/60)}분 ${s%60}초`}
 function bossHTML(b){return `<div class="item"><b>👹 ${esc(b.name)}</b> <span class="pill">${b.cooldown/3600000}시간</span><div class="timer" id="tm${b.id}">${timeleft(b)}</div><p class="muted">예상 출현 ${b.last?new Date(b.last+b.cooldown).toLocaleString():'처치 기록 시 계산'} · 참여 ${b.participants?.length||0}명</p><div class="list">${(b.participants||[]).map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div><details><summary>참여 체크</summary><div class="list">${st.members.map(n=>`<button class="secondary" onclick="bossJoin(${b.id},'${escAttr(n)}')">${b.participants?.includes(n)?'☑':'□'} ${esc(n)}</button>`).join('')}</div></details>${canAdmin()?`<button class="green" onclick="recordKill(${b.id})">처치 기록 / 쿨 시작</button><button class="red" onclick="deleteBoss(${b.id})">삭제</button>`:''}</div>`}
-function escAttr(s){return String(s).replace(/\/g,'\\').replace(/'/g,"\'")}
 async function postNotice(){if(!canAdmin())return toast('관리자 권한 필요');let t=nt.value.trim(),b=nb.value.trim();if(!t||!b)return toast('제목/내용 입력');st.notices.unshift({id:Date.now(),title:t,body:b,important:ni.checked,author:nick,time:Date.now()});nt.value='';nb.value='';await writeState();toast('공지 게시 완료');notifyAll(t,b)}
-function notifyAll(t,b){if(Notification.permission==='granted')new Notification('폭군 길드 공지',{body:t+': '+b});}
+function notifyAll(t,b){if(typeof Notification!=='undefined'&&Notification.permission==='granted')new Notification('폭군 길드 공지',{body:t+': '+b});}
 function askNotify(){if(!('Notification'in window))return toast('알림 미지원');Notification.requestPermission().then(x=>toast('알림 권한: '+x))}
 function memberAdd(){if(!canAdmin())return toast('관리자 권한 필요');let n=memberNew.value.trim();if(!n)return;if(!st.members.includes(n))st.members.push(n);memberNew.value='';writeState()}
 function removeMember(n){if(!canAdmin())return;if(n===st.owner)return toast('길드장 삭제 불가');if(confirm(n+' 탈퇴/삭제?')){st.members=st.members.filter(x=>x!==n);st.admins=st.admins.filter(x=>x!==n);writeState()}}
@@ -66,7 +168,7 @@ function startLadder(){let p=[...lootSet],item=lootItem.value.trim()||'아이템
 function drawLadder(p){let c=document.getElementById('ladderCanvas');if(!c)return;let ctx=c.getContext('2d'),w=c.width,h=c.height,n=p.length,xs=p.map((_,i)=>50+i*(w-100)/(n-1));ctx.clearRect(0,0,w,h);ctx.strokeStyle='#9bb5db';ctx.lineWidth=4;xs.forEach(x=>{ctx.beginPath();ctx.moveTo(x,55);ctx.lineTo(x,h-55);ctx.stroke()});for(let y=90;y<h-90;y+=35)for(let i=0;i<n-1;i++)if(Math.random()>.48){ctx.beginPath();ctx.moveTo(xs[i],y);ctx.lineTo(xs[i+1],y);ctx.stroke()}ctx.fillStyle='#f5cc6a';ctx.font='16px sans-serif';p.forEach((x,i)=>{ctx.fillText(x,xs[i]-25,35);ctx.fillText('?',xs[i]-5,h-20)})}
 function animateLadder(w,item){ladderBusy=false;saveDraw(item,w,'사다리')}
 function raidToggle(n){raidSet.includes(n)?raidSet=raidSet.filter(x=>x!==n):raidSet.push(n);render()}
-function render(){if(!document.getElementById('app')||document.getElementById('app').classList.contains('hide'))return;roleLabel();document.getElementById('role').textContent=roleLabel();document.getElementById('date').textContent=new Date().toLocaleString('ko-KR');document.getElementById('count').textContent=st.members.length+'명';
+function render(){if(!document.getElementById('app')||document.getElementById('app').classList.contains('hide'))return;document.getElementById('role').textContent=roleLabel();document.getElementById('date').textContent=new Date().toLocaleString('ko-KR');document.getElementById('count').textContent=st.members.length+'명';
 document.getElementById('bosses').innerHTML=st.bosses.map(bossHTML).join('')||'<p class="muted">보스 등록 없음</p>';document.getElementById('homeBosses').innerHTML=st.bosses.map(b=>`<div class="item"><b>${esc(b.name)}</b><div class="timer">${timeleft(b)}</div></div>`).join('')||'<p>보스 미등록</p>';
 let first=st.notices[0];document.getElementById('latestNotice').innerHTML=first?`<div class="notice"><b>${first.important?'📌 ':''}${esc(first.title)}</b><p>${esc(first.body)}</p><small>${new Date(first.time).toLocaleString()}</small></div>`:'공지 없음';document.getElementById('notices').innerHTML=st.notices.map(n=>`<div class="item"><b>${n.important?'📌 ':''}${esc(n.title)}</b><p>${esc(n.body)}</p><small>${esc(n.author)} · ${new Date(n.time).toLocaleString()}</small>${canAdmin()?`<button class="red" onclick="delNotice(${n.id})">삭제</button>`:''}</div>`).join('');
 document.getElementById('members').innerHTML=st.members.map(n=>`<div class="item row"><span>${esc(n)} <small class="pill">${esc((st.guildMembership||{})[n]||'미선택')}</small> ${n===st.owner?'👑':''} ${st.admins.includes(n)&&n!==st.owner?'🛡':''}</span>${canAdmin()?`<button class="secondary" onclick="removeMember('${escAttr(n)}')">삭제</button>`:''}</div>`).join('');

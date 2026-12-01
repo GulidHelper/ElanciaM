@@ -119,7 +119,7 @@ const SUPABASE_URL='https://jcdrftljgifzvoezrqia.supabase.co';
 const SUPABASE_ANON_KEY='sb_publishable_0WcX3Sum2DPl3TU-Lh0POg_3t-S2Bxg';
 const FIXED_OWNER_PW='1276084246';
 const RESET_MARKER_KEY='tyr_full_reset_2026_12_02_v2';
-let db=null,st={members:[],guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],history:[],admins:[],adminPws:{},owner:null,ownerPw:FIXED_OWNER_PW},nick='',token='',role='member',lootSet=[],raidSet=[],lastNotice=0,spinBusy=false,ladderBusy=false,guildKey='공통',selectedGuild='폭군',entering=false,presenceChannel=null,heartbeatTimer=null,serverResetDone=false;
+let db=null,st={members:[],removedMembers:{},guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],history:[],admins:[],adminPws:{},owner:null,ownerPw:FIXED_OWNER_PW},nick='',token='',role='member',lootSet=[],raidSet=[],lastNotice=0,spinBusy=false,ladderBusy=false,guildKey='공통',selectedGuild='폭군',entering=false,presenceChannel=null,heartbeatTimer=null,serverResetDone=false;
 function resetAllDataAndPasswords(){
   st={members:[],guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],history:[],admins:[],adminPws:{},owner:null,ownerPw:FIXED_OWNER_PW};
   role='member';
@@ -148,7 +148,7 @@ function clearSession(){
 const localKeyPrefix='tyr_sync_cache_';
 const ONLINE_WINDOW_MS=90000;
 function cacheKey(){return localKeyPrefix+guildKey}
-function blankState(){return {members:[],guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],history:[],admins:[],adminPws:{},owner:null,ownerPw:FIXED_OWNER_PW}}
+function blankState(){return {members:[],removedMembers:{},guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],history:[],admins:[],adminPws:{},owner:null,ownerPw:FIXED_OWNER_PW}}
 function configured(){return typeof window.supabase!=='undefined'&&SUPABASE_URL.startsWith('https://')&&SUPABASE_ANON_KEY.length>20}
 function toast(m){let e=document.createElement('div');e.className='toast';e.textContent=String(m);document.body.append(e);setTimeout(()=>e.remove(),2600)}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -164,8 +164,10 @@ function syncOwnerSetupBox(){}
 function ensureMemberRegistered(name,guildName){
   if(!name)return;
   st.members=st.members||[];
+  st.removedMembers=st.removedMembers||{};
   st.guildMembership=st.guildMembership||{};
   st.lastSeen=st.lastSeen||{};
+  if(st.removedMembers[name])delete st.removedMembers[name];
   if(!st.members.includes(name))st.members.push(name);
   if(guildName)st.guildMembership[name]=guildName;
   st.lastSeen[name]=Date.now();
@@ -178,13 +180,23 @@ function getOnlineMembers(){
 function mergeGuildState(target, incoming){
   const a=Object.assign(blankState(),target||{});
   const b=Object.assign(blankState(),incoming||{});
-  const mergedMembers=[...new Set([...(a.members||[]),...(b.members||[])])].filter(Boolean);
-  const mergedGuilds=Object.assign({},a.guildMembership||{},b.guildMembership||{});
+  const mergedRemoved=Object.assign({},a.removedMembers||{});
+  Object.keys(b.removedMembers||{}).forEach(k=>{
+    mergedRemoved[k]=Math.max(mergedRemoved[k]||0,b.removedMembers[k]||0);
+  });
   const mergedSeen=Object.assign({},a.lastSeen||{});
   Object.keys(b.lastSeen||{}).forEach(k=>{
     mergedSeen[k]=Math.max(mergedSeen[k]||0,b.lastSeen[k]||0);
   });
-  const mergedAdmins=[...new Set([...(a.admins||[]),...(b.admins||[])])].filter(Boolean);
+  const rawMembers=[...new Set([...(a.members||[]),...(b.members||[])])].filter(Boolean);
+  const mergedMembers=rawMembers.filter(m=>{
+    const delAt=mergedRemoved[m]||0;
+    if(!delAt)return true;
+    const seenAt=mergedSeen[m]||0;
+    return seenAt>delAt;
+  });
+  const mergedGuilds=Object.assign({},a.guildMembership||{},b.guildMembership||{});
+  const mergedAdmins=[...new Set([...(a.admins||[]),...(b.admins||[])])].filter(m=>mergedMembers.includes(m)||m===a.owner||m===b.owner);
   const mergedAdminPws=Object.assign({},a.adminPws||{},b.adminPws||{});
   const mergeById=(arrA,arrB)=>{
     const map=new Map();
@@ -195,6 +207,7 @@ function mergeGuildState(target, incoming){
   };
   return {
     members:mergedMembers,
+    removedMembers:mergedRemoved,
     guildMembership:mergedGuilds,
     lastSeen:mergedSeen,
     bosses:mergeById(a.bosses,b.bosses),
@@ -608,7 +621,7 @@ function delRequest(id,author){if(!canAdmin()&&author!==nick)return toast('본�
 
 function notifyAll(t,b){if(typeof Notification!=='undefined'&&Notification.permission==='granted')new Notification('폭군 길드 공지',{body:t+': '+b})}
 function askNotify(){if(!('Notification'in window))return toast('알림 미지원');Notification.requestPermission().then(x=>toast('알림 권한: '+x))}
-function removeMember(n){if(!canAdmin())return;if(n===st.owner)return toast('고유관리자는 삭제할 수 없습니다');if(confirm(n+' 님을 목록에서 삭제할까요?')){st.members=st.members.filter(x=>x!==n);st.admins=st.admins.filter(x=>x!==n);if(st.adminPws)delete st.adminPws[n];if(st.lastSeen)delete st.lastSeen[n];writeState()}}
+async function removeMember(n){if(!canAdmin())return;if(n===st.owner)return toast('고유관리자는 삭제할 수 없습니다');if(confirm(n+' 님을 목록에서 삭제할까요?')){st.removedMembers=st.removedMembers||{};st.removedMembers[n]=Date.now();st.members=(st.members||[]).filter(x=>x!==n);st.admins=(st.admins||[]).filter(x=>x!==n);if(st.adminPws)delete st.adminPws[n];if(st.lastSeen)delete st.lastSeen[n];if(st.guildMembership)delete st.guildMembership[n];await writeState();toast(n+' 님이 삭제되었습니다')}}
 
 async function setAdmin(n,enable){
   if(role!=='owner')return toast('고유관리자만 운영자를 지정/해제할 수 있습니다');

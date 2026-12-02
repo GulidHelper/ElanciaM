@@ -315,7 +315,7 @@ function blankState(){return {members:[],bannedIps:{},memberIps:{},removedMember
 function configured(){return typeof window.supabase!=='undefined'&&SUPABASE_URL.startsWith('https://')&&SUPABASE_ANON_KEY.length>20}
 function toast(m){let e=document.createElement('div');e.className='toast';e.textContent=String(m);document.body.append(e);setTimeout(()=>e.remove(),2600)}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function escAttr(s){return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'")}
+function escAttr(s){return String(s).replace(/\/g,'\\').replace(/'/g,"\'")}
 function toggleLoginPw(){
   const t=document.getElementById('loginRoleType').value;
   const box=document.getElementById('loginPwBox');
@@ -377,32 +377,97 @@ function getBannedIpInfo(ip){
   const info=(st.bannedIps||{})[norm];
   return (info&&info.active)?info:null;
 }
+function normalizeParticipantMap(rawMap, participantsArr, fallbackTs){
+  const out=Object.assign({},rawMap||{});
+  if(Array.isArray(participantsArr)){
+    participantsArr.forEach(p=>{
+      const name=String(p||'').trim();
+      if(!name)return;
+      if(!out[name] || out[name].joined !== true){
+        out[name]={joined:true,updatedAt:Number(out[name]?.updatedAt||fallbackTs||1)};
+      }
+    });
+  }
+  return out;
+}
+
 function mergeBossItem(localBoss, remoteBoss){
-  if(!localBoss)return Object.assign({},remoteBoss,{participants:Array.isArray(remoteBoss?.participants)?[...new Set(remoteBoss.participants)]:[]});
-  if(!remoteBoss)return Object.assign({},localBoss,{participants:Array.isArray(localBoss?.participants)?[...new Set(localBoss.participants)]:[]});
+  if(!localBoss&&!remoteBoss)return null;
+  if(!localBoss){
+    const rP=Array.isArray(remoteBoss.participants)?[...new Set(remoteBoss.participants.map(x=>String(x||'').trim()).filter(Boolean))]:[];
+    return Object.assign({},remoteBoss,{
+      participants:rP,
+      participantMeta:normalizeParticipantMap(remoteBoss.participantMeta,rP,Number(remoteBoss.last||1))
+    });
+  }
+  if(!remoteBoss){
+    const lP=Array.isArray(localBoss.participants)?[...new Set(localBoss.participants.map(x=>String(x||'').trim()).filter(Boolean))]:[];
+    return Object.assign({},localBoss,{
+      participants:lP,
+      participantMeta:normalizeParticipantMap(localBoss.participantMeta,lP,Number(localBoss.last||1))
+    });
+  }
   const localLast=Number(localBoss.last||0);
   const remoteLast=Number(remoteBoss.last||0);
   const newer=remoteLast>localLast?remoteBoss:localBoss;
-  const localP=Array.isArray(localBoss.participants)?localBoss.participants:[];
-  const remoteP=Array.isArray(remoteBoss.participants)?remoteBoss.participants:[];
-  let mergedP;
+  const localP=Array.isArray(localBoss.participants)?[...new Set(localBoss.participants.map(x=>String(x||'').trim()).filter(Boolean))]:[];
+  const remoteP=Array.isArray(remoteBoss.participants)?[...new Set(remoteBoss.participants.map(x=>String(x||'').trim()).filter(Boolean))]:[];
+
   if(remoteLast>localLast){
-    mergedP=[...new Set(remoteP)];
-  }else if(localLast>remoteLast){
-    mergedP=[...new Set(localP)];
-  }else{
-    const union=new Set([...remoteP,...localP]);
-    if(nick){
-      if(localP.includes(nick))union.add(nick);
-      else union.delete(nick);
-    }
-    mergedP=[...union];
+    const resetP=[...remoteP];
+    return Object.assign({},newer,{
+      id:localBoss.id||remoteBoss.id,
+      name:localBoss.name||remoteBoss.name,
+      cooldown:Number(newer.cooldown||localBoss.cooldown||remoteBoss.cooldown||0),
+      participants:resetP,
+      participantMeta:normalizeParticipantMap(remoteBoss.participantMeta,resetP,remoteLast)
+    });
   }
+  if(localLast>remoteLast){
+    const resetP=[...localP];
+    return Object.assign({},newer,{
+      id:localBoss.id||remoteBoss.id,
+      name:localBoss.name||remoteBoss.name,
+      cooldown:Number(newer.cooldown||localBoss.cooldown||remoteBoss.cooldown||0),
+      participants:resetP,
+      participantMeta:normalizeParticipantMap(localBoss.participantMeta,resetP,localLast)
+    });
+  }
+
+  const metaA=normalizeParticipantMap(localBoss.participantMeta,localP,1);
+  const metaB=normalizeParticipantMap(remoteBoss.participantMeta,remoteP,1);
+  const allNames=new Set([...Object.keys(metaA),...Object.keys(metaB),...localP,...remoteP]);
+  const mergedMeta={};
+  const mergedP=[];
+
+  allNames.forEach(name=>{
+    if(!name)return;
+    const entryA=metaA[name];
+    const entryB=metaB[name];
+    let chosen=null;
+    if(entryA && entryB){
+      const tsA=Number(entryA.updatedAt||0);
+      const tsB=Number(entryB.updatedAt||0);
+      if(tsA>tsB)chosen=entryA;
+      else if(tsB>tsA)chosen=entryB;
+      else chosen={joined:Boolean(entryA.joined && entryB.joined),updatedAt:tsA};
+    }else if(entryA){
+      chosen=entryA;
+    }else if(entryB){
+      chosen=entryB;
+    }
+    if(chosen){
+      mergedMeta[name]={joined:Boolean(chosen.joined),updatedAt:Number(chosen.updatedAt||0)};
+      if(chosen.joined)mergedP.push(name);
+    }
+  });
+
   return Object.assign({},newer,{
     id:localBoss.id||remoteBoss.id,
     name:localBoss.name||remoteBoss.name,
     cooldown:Number(newer.cooldown||localBoss.cooldown||remoteBoss.cooldown||0),
-    participants:mergedP
+    participants:mergedP,
+    participantMeta:mergedMeta
   });
 }
 function mergeGuildState(target, incoming){
@@ -1016,7 +1081,11 @@ async function endBoss(id){
   const joinedSummary=joinedList.length?joinedList.join(', '):'체크된 참여자 없음';
   const now=Date.now();
   const formattedTime=formatFullDateTime(now);
-  if(!confirm(`${b.name} 보스를 종료 처리할까요?\n\n• 종료 시각: ${formattedTime}\n• 참여자 (${joinedList.length}명): ${joinedSummary}\n• 쿨타임: ${Math.round(b.cooldown/3600000*10)/10}시간`))return;
+  if(!confirm(`${b.name} 보스를 종료 처리할까요?
+
+• 종료 시각: ${formattedTime}
+• 참여자 (${joinedList.length}명): ${joinedSummary}
+• 쿨타임: ${Math.round(b.cooldown/3600000*10)/10}시간`))return;
   b.last=now;
   b.endedBy=nick;
   b.lastParticipants=joinedList;
@@ -1049,14 +1118,21 @@ async function toggleMyBossJoin(id,bossName){
   let b=(st.bosses||[]).find(x=>String(x.id)===String(id))||(bossName?(st.bosses||[]).find(x=>String(x.name||'').trim()===String(bossName).trim()):null);
   if(!b)return toast('보스 정보를 찾을 수 없습니다');
   b.participants=Array.isArray(b.participants)?[...new Set(b.participants.map(x=>String(x||'').trim()).filter(Boolean))]:[];
+  b.participantMeta=normalizeParticipantMap(b.participantMeta,b.participants,Number(b.last||1));
+  const nowTs=Date.now();
+  const prevTs=Number(b.participantMeta[me]?.updatedAt||0);
+  const actionTs=nowTs>prevTs?nowTs:prevTs+1;
   const alreadyJoined=b.participants.includes(me);
   if(alreadyJoined){
     b.participants=b.participants.filter(x=>x!==me);
+    b.participantMeta[me]={joined:false,updatedAt:actionTs};
     toast(b.name+' 참여 해제됨 ('+me+')');
   }else{
     b.participants.push(me);
+    b.participantMeta[me]={joined:true,updatedAt:actionTs};
     toast('✅ '+b.name+' 참여 체크됨 ('+me+')');
   }
+  b.participants=[...new Set(b.participants)];
   saveLocal();
   await pushStateToServer();
 }

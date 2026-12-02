@@ -2,10 +2,82 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><meta name="theme-color" content="#101827"><title>폭군 길드 실시간</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0b1120;color:#f3f5fb;font-family:system-ui,sans-serif}.wrap{max-width:780px;margin:auto;padding:12px 12px 95px}.panel{background:#151f33;border:1px solid #2a3a57;border-radius:15px;padding:14px;margin:11px 0}.brand{display:flex;align-items:center;gap:12px;padding:10px 3px}.logo{width:45px;height:45px;border-radius:13px;display:grid;place-items:center;background:#352b43;border:1px solid #d6ad51;font-size:24px}.brand h1{font-size:20px;margin:0}.brand-sub{font-size:13px;font-weight:700;color:#cbd5e1;margin-top:2px}.gold{color:#f5cc6a}.muted{color:#9cabc4;font-size:12px}.pill{background:#293956;border-radius:99px;padding:4px 8px;font-size:11px}.online-pill{background:#123d2f;color:#8ddfbd;border:1px solid #276e56;border-radius:99px;padding:4px 8px;font-size:11px}.tabs{position:sticky;top:0;z-index:5;background:#0b1120;padding:7px 0;display:grid;grid-template-columns:repeat(6,1fr);gap:4px}.tabs button{font-size:12px;padding:9px 2px}.page{display:none}.page.on{display:block}button{border:0;border-radius:10px;background:#e7bc58;color:#231b0a;padding:10px 12px;font-weight:800;margin:3px;cursor:pointer}button.secondary{background:#273650;color:#e6edf8;border:1px solid #3b4c69}button.red{background:#60283b;color:#ffdae2}button.green{background:#185240;color:#c7ffed}button.active{outline:2px solid #fff}input,textarea,select{background:#0d1728;border:1px solid #354765;border-radius:10px;color:#fff;padding:11px;width:100%;margin:5px 0;font-size:15px}textarea{min-height:85px}.row{display:flex;gap:6px;align-items:center}.row>*{flex:1}.row button{flex:0 0 auto}.item{background:#101a2b;border:1px solid #2c3c58;border-radius:12px;padding:12px;margin:8px 0}.member-item{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.member-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;flex:1 1 240px}.member-nick{font-weight:700;white-space:nowrap}.member-meta{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}.member-actions{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;margin-left:auto}.list{display:flex;gap:5px;flex-wrap:wrap}.chip{border-radius:99px;background:#283954;padding:6px 9px;font-size:12px}.online-chip{border-radius:99px;background:#13382c;border:1px solid #2a6f58;color:#b8f3da;padding:6px 9px;font-size:12px}.timer{font-size:21px;color:#f3ca6c;font-weight:900;margin:8px 0}.notice{padding:10px;background:#2c293b;border-left:3px solid #e9c15d;border-radius:7px;margin:8px 0}.result{font-size:24px;text-align:center;font-weight:900;color:#ffd66e;padding:20px}.hide{display:none!important}.status{font-size:11px;color:#8ddfbd}.toast{position:fixed;bottom:85px;left:50%;transform:translateX(-50%);background:#30425e;border:1px solid #60738f;padding:12px;border-radius:12px;z-index:20;white-space:nowrap}.subtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}.subtabs button{font-size:13px;padding:10px 4px}.subpage{display:none}.subpage.on{display:block}.badge-req{background:#3d2f52;color:#e2c6ff;border:1px solid #72559e;border-radius:6px;padding:2px 6px;font-size:11px;margin-left:4px}.badge-done{background:#185240;color:#c7ffed;border-radius:6px;padding:2px 6px;font-size:11px;margin-left:4px}.chat-box{max-height:380px;overflow-y:auto;padding:12px 14px;background:#0d1728;border:1px solid #2a3a57;border-radius:12px;margin:8px 0}.chat-line{padding:7px 0;border-bottom:1px solid rgba(156,171,196,.12)}.chat-line:last-child{border-bottom:0}.chat-meta{font-size:12px;color:#9cabc4;margin-bottom:2px}.chat-meta .chat-time{margin-left:8px;font-size:11px;color:#7d8ca6}.chat-title-red{color:#ff5c6c;font-weight:700}.chat-text{font-size:16px;line-height:1.45;color:#f3f5fb;white-space:pre-wrap;word-break:break-word}.wheel-wrap{position:relative;width:290px;height:290px;margin:16px auto;display:grid;place-items:center}.wheel-pointer{position:absolute;top:-10px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:13px solid transparent;border-right:13px solid transparent;border-top:24px solid #ffd66e;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6));z-index:3}.wheel-canvas{width:280px;height:280px;border-radius:50%;border:5px solid #e7bc58;box-shadow:0 8px 24px rgba(0,0,0,.45);transition:transform 4.2s cubic-bezier(.12,.82,.18,1)}.wheel-center{position:absolute;width:44px;height:44px;border-radius:50%;background:#151f33;border:3px solid #ffd66e;display:grid;place-items:center;font-size:16px;font-weight:900;color:#ffd66e;z-index:2;box-shadow:0 2px 8px rgba(0,0,0,.5)}.ladderCanvas{width:100%;max-width:680px;height:auto;display:block;margin:10px auto;background:#0d1728;border:1px solid #2a3a57;border-radius:12px}.bottom{color:#687894;text-align:center;font-size:11px;padding:20px}
+*{box-sizing:border-box}
+body{margin:0;background:#0b1120;color:#f3f5fb;font-family:-apple-system,BlinkMacSystemFont,"Malgun Gothic","맑은 고딕",system-ui,sans-serif;word-break:keep-all;overflow-wrap:break-word;line-height:1.45}
+.wrap{max-width:780px;margin:auto;padding:12px 12px 95px}
+.panel{background:#151f33;border:1px solid #2a3a57;border-radius:15px;padding:14px;margin:11px 0}
+.brand{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 3px;flex-wrap:wrap}
+.brand-main{display:flex;align-items:center;gap:12px;min-width:0;flex:1 1 auto}
+.brand-user{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto}
+.logo{width:45px;height:45px;flex:0 0 45px;border-radius:13px;display:grid;place-items:center;background:#352b43;border:1px solid #d6ad51;font-size:24px}
+.brand h1{font-size:20px;margin:0;white-space:nowrap}
+.brand-sub{font-size:13px;font-weight:700;color:#cbd5e1;margin-top:2px;white-space:nowrap}
+.gold{color:#f5cc6a;white-space:nowrap}
+.muted{color:#9cabc4;font-size:12px;line-height:1.45}
+.pill{display:inline-flex;align-items:center;gap:4px;background:#293956;border-radius:99px;padding:4px 9px;font-size:11px;white-space:nowrap;line-height:1.2}
+.online-pill{display:inline-flex;align-items:center;background:#123d2f;color:#8ddfbd;border:1px solid #276e56;border-radius:99px;padding:4px 9px;font-size:11px;white-space:nowrap;line-height:1.2}
+.tabs{position:sticky;top:0;z-index:5;background:#0b1120;padding:7px 0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.tabs button{font-size:12px;padding:9px 2px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.page{display:none}.page.on{display:block}
+button{border:0;border-radius:10px;background:#e7bc58;color:#231b0a;padding:9px 12px;font-weight:800;margin:2px;cursor:pointer;white-space:nowrap;line-height:1.25;font-size:13px}
+button.secondary{background:#273650;color:#e6edf8;border:1px solid #3b4c69}
+button.red{background:#60283b;color:#ffdae2}
+button.green{background:#185240;color:#c7ffed}
+button.active{outline:2px solid #fff}
+input,textarea,select{background:#0d1728;border:1px solid #354765;border-radius:10px;color:#fff;padding:11px;width:100%;margin:5px 0;font-size:15px}
+textarea{min-height:85px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row>*{flex:1 1 auto;min-width:0}
+.row button{flex:0 0 auto}
+.item{background:#101a2b;border:1px solid #2c3c58;border-radius:12px;padding:12px;margin:8px 0}
+.boss-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.boss-title-wrap{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.boss-title{font-size:16px;font-weight:800;white-space:nowrap}
+.boss-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto}
+.boss-box{margin-top:8px;padding:9px 10px;background:#0d1728;border:1px solid #263652;border-radius:10px}
+.boss-log-item{padding:7px 9px;background:#131f34;border:1px solid #273754;border-radius:8px;margin-top:6px;font-size:12px}
+.boss-log-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:#e6edf8;font-weight:700}
+.boss-log-time{color:#f5cc6a;font-size:11px;white-space:nowrap}
+.member-item{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.member-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;flex:1 1 220px}
+.member-nick{font-weight:700;white-space:nowrap}
+.member-meta{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
+.member-actions{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;margin-left:auto}
+.list{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chip{display:inline-flex;align-items:center;border-radius:99px;background:#283954;padding:5px 10px;font-size:12px;white-space:nowrap;line-height:1.2}
+.online-chip{display:inline-flex;align-items:center;gap:4px;border-radius:99px;background:#13382c;border:1px solid #2a6f58;color:#b8f3da;padding:5px 10px;font-size:12px;white-space:nowrap;line-height:1.2}
+.timer{font-size:20px;color:#f3ca6c;font-weight:900;margin:8px 0;letter-spacing:-0.2px}
+.notice{padding:10px;background:#2c293b;border-left:3px solid #e9c15d;border-radius:7px;margin:8px 0}
+.result{font-size:24px;text-align:center;font-weight:900;color:#ffd66e;padding:20px}
+.hide{display:none!important}
+.status{font-size:11px;color:#8ddfbd;white-space:nowrap}
+.toast{position:fixed;bottom:85px;left:50%;transform:translateX(-50%);background:#30425e;border:1px solid #60738f;padding:12px 16px;border-radius:12px;z-index:20;max-width:92vw;text-align:center}
+.subtabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.subtabs button{font-size:12px;padding:10px 4px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.subpage{display:none}.subpage.on{display:block}
+.badge-req{display:inline-flex;align-items:center;background:#3d2f52;color:#e2c6ff;border:1px solid #72559e;border-radius:6px;padding:2px 6px;font-size:11px;white-space:nowrap}
+.badge-done{display:inline-flex;align-items:center;background:#185240;color:#c7ffed;border-radius:6px;padding:2px 6px;font-size:11px;white-space:nowrap}
+.chat-box{max-height:380px;overflow-y:auto;padding:12px 14px;background:#0d1728;border:1px solid #2a3a57;border-radius:12px;margin:8px 0}
+.chat-line{padding:7px 0;border-bottom:1px solid rgba(156,171,196,.12)}
+.chat-line:last-child{border-bottom:0}
+.chat-meta{font-size:12px;color:#9cabc4;margin-bottom:2px}
+.chat-meta .chat-time{margin-left:8px;font-size:11px;color:#7d8ca6}
+.chat-title-red{color:#ff5c6c;font-weight:700}
+.chat-text{font-size:15px;line-height:1.45;color:#f3f5fb;white-space:pre-wrap;word-break:break-word}
+.wheel-wrap{position:relative;width:290px;height:290px;margin:16px auto;display:grid;place-items:center}
+.wheel-pointer{position:absolute;top:-10px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:13px solid transparent;border-right:13px solid transparent;border-top:24px solid #ffd66e;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6));z-index:3}
+.wheel-canvas{width:280px;height:280px;border-radius:50%;border:5px solid #e7bc58;box-shadow:0 8px 24px rgba(0,0,0,.45);transition:transform 4.2s cubic-bezier(.12,.82,.18,1)}
+.wheel-center{position:absolute;width:44px;height:44px;border-radius:50%;background:#151f33;border:3px solid #ffd66e;display:grid;place-items:center;font-size:16px;font-weight:900;color:#ffd66e;z-index:2;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.ladderCanvas{width:100%;max-width:680px;height:auto;display:block;margin:10px auto;background:#0d1728;border:1px solid #2a3a57;border-radius:12px}
+.bottom{color:#687894;text-align:center;font-size:11px;padding:20px}
+@media(max-width:480px){
+  .tabs button{font-size:11px;padding:8px 1px}
+  button{padding:8px 10px;font-size:12px}
+  .timer{font-size:18px}
+}
 </style></head><body>
 <div id="login" class="wrap" style="max-width:480px;margin:6vh auto">
-<div class="panel"><div class="brand"><div class="logo">⚔️</div><div><h1>폭군 길드</h1><div class="muted">ELANCIA MOBILE · LIVE GUILD</div></div></div>
+<div class="panel"><div class="brand"><div class="brand-main"><div class="logo">⚔️</div><div><h1>폭군 길드</h1><div class="muted">ELANCIA MOBILE · LIVE GUILD</div></div></div></div>
 <h2>길드 입장 및 권한 로그인</h2>
 <p class="muted">소속 길드를 선택하고 닉네임을 입력하면 별도 추가 절차 없이 즉시 길드원으로 등록·입장됩니다. 고유관리자 또는 지정된 운영자는 아래에서 비밀번호를 입력해 바로 로그인하세요.</p>
 <select id="guildChoice"><option value="폭군">⚔️ 폭군</option><option value="폭군2">🛡️ 폭군2</option></select>
@@ -23,24 +95,45 @@
 </div>
 <button id="enterBtn" style="width:100%" onclick="enter()">입장 / 로그인</button>
 <p id="connection" class="muted">연동 설정 상태 확인 중</p>
-
 </div></div>
 
 <div id="app" class="wrap hide">
-<header class="brand"><div class="logo">⚔️</div><div><h1 id="guildTitle">폭군통합길드</h1><div id="guildAffiliation" class="brand-sub">소속 : 폭군</div><small id="role" class="gold"></small><div id="syncStatus" class="status">연결 상태</div></div><div style="margin-left:auto"><span id="myNick" class="pill"></span><button class="secondary" onclick="leave()">로그아웃</button></div></header>
-<div class="panel" style="padding:10px">
-  <div class="row">
+<header class="brand">
+  <div class="brand-main">
+    <div class="logo">⚔️</div>
     <div>
-      <b>길드원</b> <span id="count" class="pill"></span> · <b>실시간 접속</b> <span id="onlineCount" class="online-pill"></span>
-      <p class="muted" id="date"></p>
+      <h1 id="guildTitle">폭군통합길드</h1>
+      <div id="guildAffiliation" class="brand-sub">소속 : 폭군</div>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px">
+        <small id="role" class="gold"></small>
+        <span id="syncStatus" class="status">연결 상태</span>
+      </div>
+    </div>
+  </div>
+  <div class="brand-user">
+    <span id="myNick" class="pill"></span>
+    <button class="secondary" onclick="leave()">로그아웃</button>
+  </div>
+</header>
+
+<div class="panel" style="padding:11px 12px">
+  <div class="row" style="justify-content:space-between">
+    <div>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <b>길드원</b> <span id="count" class="pill"></span>
+        <span>·</span>
+        <b>실시간 접속</b> <span id="onlineCount" class="online-pill"></span>
+      </div>
+      <p class="muted" id="date" style="margin:4px 0 0"></p>
     </div>
     <button class="secondary" onclick="askNotify()">🔔 알림 켜기</button>
   </div>
   <div style="margin-top:8px">
     <span class="muted">🟢 현재 접속 중:</span>
-    <div id="onlineList" class="list" style="margin-top:4px"></div>
+    <div id="onlineList" class="list" style="margin-top:5px"></div>
   </div>
 </div>
+
 <nav class="tabs"><button onclick="show('home',this)" class="active">홈</button><button onclick="show('chat',this)">채팅</button><button onclick="show('boss',this)">보스</button><button onclick="show('notice',this)">공지·게시판</button><button onclick="show('loot',this)">분배</button><button onclick="show('guild',this)">길드</button></nav>
 
 <section id="home" class="page on">
@@ -52,8 +145,16 @@
 <section id="boss" class="page">
   <div class="panel">
     <h3>⏱ 보스 쿨타임 계산기 & 참여 선택</h3>
-    <p class="muted">보스 처치 완료 시 <b>종료</b> 버튼을 누르면 해당 시각부터 쿨타임 카운트다운이 시작됩니다. 참여 선택은 <b>본인 계정만</b> 직접 체크/해제할 수 있습니다.</p>
+    <p class="muted">보스 참여자는 <b>참여 체크</b> 버튼으로 본인 참여 여부를 표시합니다. 처치 완료 시 <b>종료</b> 버튼을 누르면 현재 참여자 명단과 정확한 종료 시각(년·월·일·시·분·초)이 기록되고 쿨타임이 시작됩니다.</p>
     <div id="bosses"></div>
+  </div>
+  <div class="panel">
+    <div class="row" style="justify-content:space-between;margin-bottom:6px">
+      <h3 style="margin:0">📜 보스 처치·참여 기록</h3>
+      <span class="pill" id="bossLogCount">0건</span>
+    </div>
+    <p class="muted" style="margin-top:0">종료 시점의 참여자 명단과 정확한 처치 시각(년·월·일·시·분·초)이 자동 기록됩니다.</p>
+    <div id="bossKillLogs"></div>
   </div>
   <div id="bossAdminPanel" class="panel">
     <h3>👹 보스 추가 등록 <span class="pill">고유관리자·운영자</span></h3>
@@ -73,19 +174,17 @@
     <button id="subBtnUpdateReq" class="secondary" onclick="showBoard('updateReq',this)">🛠️ 업데이트 요청</button>
   </div>
 
-  <!-- 1. 관리자 공지 -->
   <div id="adminNotice" class="subpage on">
     <div id="adminNoticeForm" class="panel">
       <h3>📢 관리자 공지 작성 <span class="pill">고유관리자·운영자 전용</span></h3>
       <input id="nt" placeholder="공지 제목">
       <textarea id="nb" placeholder="길드원에게 알릴 공지 내용을 입력하세요"></textarea>
-      <label><input id="ni" type="checkbox" style="width:auto"> 중요 공지 상단 고정</label>
+      <label style="display:inline-flex;align-items:center;gap:6px;margin:4px 0"><input id="ni" type="checkbox" style="width:auto;margin:0"> 중요 공지 상단 고정</label><br>
       <button onclick="postNotice()">공지 등록 & 알림</button>
     </div>
     <div id="notices"></div>
   </div>
 
-  <!-- 2. 일반 사용자 자유 게시판 -->
   <div id="freeBoard" class="subpage">
     <div class="panel">
       <h3>💬 길드 게시판 작성 <span class="pill">누구나 작성 가능</span></h3>
@@ -96,7 +195,6 @@
     <div id="boards"></div>
   </div>
 
-  <!-- 3. 일반 사용자 업데이트 요청 -->
   <div id="updateReq" class="subpage">
     <div class="panel">
       <h3>🛠️ 기능 추가 · 업데이트 요청 <span class="pill">누구나 작성 가능</span></h3>
@@ -178,9 +276,15 @@ function ensureDefaultBosses(){
   });
   return added;
 }
-let db=null,st={members:[],bannedIps:{},memberIps:{},removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:cloneDefaultBosses(),notices:[],boards:[],requests:[],chats:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW},nick='',token='',role='member',myClientIp='',lootSet=[],raidSet=[],lastNotice=0,spinBusy=false,ladderBusy=false,guildKey='공통',selectedGuild='폭군',entering=false,presenceChannel=null,heartbeatTimer=null,serverResetDone=false;
+function formatFullDateTime(ts){
+  if(!ts)return'';
+  const d=new Date(ts);
+  const pad=n=>String(n).padStart(2,'0');
+  return `${d.getFullYear()}년 ${pad(d.getMonth()+1)}월 ${pad(d.getDate())}일 ${pad(d.getHours())}시 ${pad(d.getMinutes())}분 ${pad(d.getSeconds())}초`;
+}
+let db=null,st={members:[],bannedIps:{},memberIps:{},removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:cloneDefaultBosses(),bossLogs:[],notices:[],boards:[],requests:[],chats:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW},nick='',token='',role='member',myClientIp='',lootSet=[],raidSet=[],lastNotice=0,spinBusy=false,ladderBusy=false,guildKey='공통',selectedGuild='폭군',entering=false,presenceChannel=null,heartbeatTimer=null,serverResetDone=false;
 function resetAllDataAndPasswords(){
-  st={members:[],guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],history:[],admins:[],adminPws:{},owner:null,ownerPw:FIXED_OWNER_PW};
+  st={members:[],guildMembership:{},lastSeen:{},bosses:cloneDefaultBosses(),bossLogs:[],notices:[],boards:[],requests:[],history:[],admins:[],adminPws:{},owner:null,ownerPw:FIXED_OWNER_PW};
   role='member';
   token='';
   lootSet=[];
@@ -207,7 +311,7 @@ function clearSession(){
 const localKeyPrefix='tyr_sync_cache_';
 const ONLINE_WINDOW_MS=90000;
 function cacheKey(){return localKeyPrefix+guildKey}
-function blankState(){return {members:[],bannedIps:{},memberIps:{},removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:cloneDefaultBosses(),notices:[],boards:[],requests:[],chats:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW}}
+function blankState(){return {members:[],bannedIps:{},memberIps:{},removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:cloneDefaultBosses(),bossLogs:[],notices:[],boards:[],requests:[],chats:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW}}
 function configured(){return typeof window.supabase!=='undefined'&&SUPABASE_URL.startsWith('https://')&&SUPABASE_ANON_KEY.length>20}
 function toast(m){let e=document.createElement('div');e.className='toast';e.textContent=String(m);document.body.append(e);setTimeout(()=>e.remove(),2600)}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -378,6 +482,7 @@ function mergeGuildState(target, incoming){
       mapByName.forEach(extra=>ordered.push(extra));
       return ordered;
     })(),
+    bossLogs:mergeById(a.bossLogs,b.bossLogs).slice(0,150),
     notices:mergeById(a.notices,b.notices),
     boards:mergeById(a.boards,b.boards),
     requests:mergeById(a.requests,b.requests),
@@ -529,9 +634,6 @@ function ensureBroadcastChannel(){
     broadcastChannel.on('broadcast',{event:'state_update'},({payload})=>{
       if(payload&&payload.data){
         st=mergeGuildState(st,payload.data);
-        if(nick&&st.lastSeen&&st.lastSeen[nick]){
-          // keep own fresh lastSeen
-        }
         saveLocal();
         const el=document.getElementById('syncStatus');
         if(el&&el.textContent.startsWith('⚠️'))el.textContent='● 브로드캐스트 동기화';
@@ -664,7 +766,6 @@ async function verifyRoleOnLogin(roleType,pw,uPw){
     return toast('지정된 운영자가 아니거나 운영자 비밀번호가 틀렸습니다.'),false;
   }
 
-  // roleType === 'member'
   if(isAssignedOp && opPw){
     let enteredOpPw=pw||uPw||'';
     if(!enteredOpPw){
@@ -849,25 +950,41 @@ function restoreDefaultBosses(){
   writeState();
   toast('✅ 일랜시아 모바일 기본 7종 보스가 복원되었습니다');
 }
-function endBoss(id){
+async function endBoss(id){
   if(!nick)return toast('로그인 후 이용할 수 있습니다');
+  if(db)await pullAndMergeServerState();
   let b=(st.bosses||[]).find(x=>x.id===id);
   if(!b)return;
-  if(!confirm(b.name+' 보스를 종료 처리하고 쿨타임('+Math.round(b.cooldown/3600000*10)/10+'시간) 계산을 시작할까요?'))return;
-  b.last=Date.now();
+  b.participants=b.participants||[];
+  const joinedList=[...b.participants];
+  const joinedSummary=joinedList.length?joinedList.join(', '):'체크된 참여자 없음';
+  const now=Date.now();
+  const formattedTime=formatFullDateTime(now);
+  if(!confirm(`${b.name} 보스를 종료 처리할까요?\n\n• 종료 시각: ${formattedTime}\n• 참여자 (${joinedList.length}명): ${joinedSummary}\n• 쿨타임: ${Math.round(b.cooldown/3600000*10)/10}시간`))return;
+  b.last=now;
   b.endedBy=nick;
-  toast('⏱ '+b.name+' 종료 처리 · 쿨타임 계산 시작!');
-  writeState();
-}
-function resetBossCooldown(id){
-  if(!canAdmin())return toast('고유관리자 또는 운영자 권한이 필요합니다');
-  let b=(st.bosses||[]).find(x=>x.id===id);
-  if(!b)return;
-  b.last=0;
-  b.endedBy='';
+  b.lastParticipants=joinedList;
+  st.bossLogs=st.bossLogs||[];
+  st.bossLogs.unshift({
+    id:now,
+    bossId:b.id,
+    bossName:b.name,
+    endedAt:now,
+    endedAtText:formattedTime,
+    endedBy:nick,
+    participants:joinedList
+  });
+  st.bossLogs=st.bossLogs.slice(0,150);
+  // 종료 후 다음 회차를 위해 참여자 체크 목록 자동 비우기
   b.participants=[];
-  toast(b.name+' 쿨타임 및 참여 명단이 초기화되었습니다');
+  toast(`⏱ ${b.name} 종료 기록 저장 완료!`);
+  await writeState();
+}
+function delBossLog(id){
+  if(!canAdmin())return toast('고유관리자 또는 운영자만 기록을 삭제할 수 있습니다');
+  st.bossLogs=(st.bossLogs||[]).filter(x=>x.id!==id);
   writeState();
+  toast('처치 기록이 삭제되었습니다');
 }
 function toggleMyBossJoin(id){
   if(!nick)return toast('로그인 후 참여를 선택할 수 있습니다');
@@ -887,7 +1004,7 @@ function deleteBoss(id){
   if(!canAdmin())return;
   let b=(st.bosses||[]).find(x=>x.id===id);
   if(b&&DEFAULT_ELANCIA_BOSSES.some(d=>d.name===b.name)){
-    return toast('기본 7종 보스는 삭제할 수 없습니다 (쿨타임 초기화만 가능)');
+    return toast('기본 7종 보스는 삭제할 수 없습니다');
   }
   st.bosses=st.bosses.filter(x=>x.id!==id);
   writeState();
@@ -903,24 +1020,30 @@ function bossHTML(b){
   const hours=Math.round((b.cooldown/3600000)*10)/10;
   const joined=(b.participants||[]).includes(nick);
   const isDefault=DEFAULT_ELANCIA_BOSSES.some(d=>d.name===b.name);
+  const lastEndedText=b.last?formatFullDateTime(b.last):'';
+  const lastJoinedList=Array.isArray(b.lastParticipants)?b.lastParticipants:[];
   const spawnInfo=b.last
-    ?`다음 예상 출현: <b>${new Date(b.last+b.cooldown).toLocaleString('ko-KR')}</b>${b.endedBy?' (종료 처리: '+esc(b.endedBy)+')':''}`
-    :'종료 버튼을 누르면 리젠 쿨타임이 계산됩니다';
+    ?`최근 종료: <b>${lastEndedText}</b> (처리: ${esc(b.endedBy||'-')})<br>다음 예상 출현: <b>${formatFullDateTime(b.last+b.cooldown)}</b>`
+    :'종료 버튼을 누르면 리젠 쿨타임이 계산되고 처치 기록이 남습니다';
   return `<div class="item">
-    <div class="row" style="justify-content:space-between;flex-wrap:wrap">
-      <div><b>👹 ${esc(b.name)}</b> <span class="pill">쿨타임 ${hours}시간</span></div>
-      <div style="flex:0 0 auto">
-        <button class="${joined?'green':'secondary'}" onclick="toggleMyBossJoin(${b.id})">${joined?'☑ 내 참여 완료 ('+esc(nick)+')':'□ 내 참여 체크 ('+esc(nick)+')'}</button>
+    <div class="boss-head">
+      <div class="boss-title-wrap">
+        <span class="boss-title">👹 ${esc(b.name)}</span>
+        <span class="pill">쿨타임 ${hours}시간</span>
+      </div>
+      <div class="boss-actions">
+        <button class="${joined?'green':'secondary'}" onclick="toggleMyBossJoin(${b.id})">${joined?'☑ 참여 완료':'□ 참여 체크'}</button>
         <button class="red" onclick="endBoss(${b.id})">🏁 종료</button>
+        ${(canAdmin()&&!isDefault)?`<button class="secondary" onclick="deleteBoss(${b.id})">삭제</button>`:''}
       </div>
     </div>
     <div class="timer" id="tm${b.id}">${timeleft(b)}</div>
     <p class="muted" style="margin:4px 0">${spawnInfo}</p>
-    <div style="margin-top:8px;padding:8px;background:#0d1728;border:1px solid #263652;border-radius:10px">
-      <div class="muted" style="margin-bottom:5px">👥 <b>보스 참여 선택 현황</b> (${b.participants?.length||0}명 · 본인만 체크 가능)</div>
-      <div class="list">${(b.participants||[]).map(x=>`<span class="${x===nick?'online-chip':'chip'}">${x===nick?'★ ':''}${esc(x)}</span>`).join('')||'<span class="muted">아직 체크한 길드원이 없습니다</span>'}</div>
+    ${b.last?`<div class="muted" style="margin:4px 0">🏁 직전 처치 참여자 (${lastJoinedList.length}명): ${lastJoinedList.length?lastJoinedList.map(esc).join(', '):'없음'}</div>`:''}
+    <div class="boss-box">
+      <div class="muted" style="margin-bottom:6px">👥 <b>현재 참여 체크 인원</b> (${b.participants?.length||0}명 · 본인 버튼으로 선택)</div>
+      <div class="list">${(b.participants||[]).map(x=>`<span class="${x===nick?'online-chip':'chip'}">${x===nick?'★ ':''}${esc(x)}</span>`).join('')||'<span class="muted">아직 참여 체크한 길드원이 없습니다</span>'}</div>
     </div>
-    ${canAdmin()?`<div style="margin-top:6px"><button class="secondary" onclick="resetBossCooldown(${b.id})">🔄 쿨타임·참여 초기화</button>${!isDefault?`<button class="red" onclick="deleteBoss(${b.id})">삭제</button>`:''}</div>`:''}
   </div>`;
 }
 
@@ -1050,7 +1173,6 @@ async function banIpByInput(){
   const now=Date.now()+1;
   st.bannedIps=st.bannedIps||{};
   st.bannedIps[targetIp]={active:true,reason:reason||'악성 행위 IP 차단',targetNick:'',by:nick,bannedAt:now};
-  // Delete any active members currently recorded on this IP
   const matchedNicks=Object.entries(st.memberIps||{}).filter(([,mIp])=>normalizeIp(mIp)===targetIp).map(([mNick])=>mNick);
   for(const mNick of matchedNicks){
     if(mNick!==st.owner)await deleteMemberRecord(mNick,now);
@@ -1179,7 +1301,6 @@ function spin(){
   let winIdx=Math.floor(Math.random()*p.length);
   let winner=p[winIdx];
   const segDeg=360/p.length;
-  // Pointer is at top (0 deg). Segment winIdx spans [winIdx*segDeg, (winIdx+1)*segDeg] clockwise from top.
   const centerDeg=winIdx*segDeg+segDeg/2;
   const jitter=(Math.random()-0.5)*segDeg*0.55;
   const targetMod=(360-(centerDeg+jitter)%360+360)%360;
@@ -1202,7 +1323,7 @@ function spin(){
 function buildLadderData(p){
   const n=p.length;
   const rows=9;
-  const rungs=[]; // each row has array of left-col indices where horizontal bridge exists
+  const rungs=[];
   for(let r=0;r<rows;r++){
     const rowBridges=[];
     for(let c=0;c<n-1;c++){
@@ -1213,7 +1334,6 @@ function buildLadderData(p){
     rungs.push(rowBridges);
   }
   const winCol=Math.floor(Math.random()*n);
-  // Trace backwards from bottom winCol to find which top participant lands on winCol
   let curCol=winCol;
   for(let r=rows-1;r>=0;r--){
     if(rungs[r].includes(curCol))curCol=curCol+1;
@@ -1236,7 +1356,6 @@ function renderLadderFrame(data,activePath,progressPoint,reveal){
   const xs=p.map((_,i)=>padX+i*(w-padX*2)/(n-1));
 
   ctx.clearRect(0,0,w,h);
-  // Base vertical lines
   ctx.strokeStyle='#4a6085';
   ctx.lineWidth=4;
   ctx.lineCap='round';
@@ -1246,7 +1365,6 @@ function renderLadderFrame(data,activePath,progressPoint,reveal){
     ctx.lineTo(x,botY);
     ctx.stroke();
   });
-  // Horizontal bridges
   for(let r=0;r<rows;r++){
     const y=topY+(r+1)*stepY;
     rungs[r].forEach(col=>{
@@ -1257,7 +1375,6 @@ function renderLadderFrame(data,activePath,progressPoint,reveal){
     });
   }
 
-  // Highlighted live path
   if(activePath&&activePath.length>1){
     ctx.strokeStyle='#ffd66e';
     ctx.lineWidth=6;
@@ -1269,7 +1386,6 @@ function renderLadderFrame(data,activePath,progressPoint,reveal){
     ctx.stroke();
   }
 
-  // Moving runner marker
   if(progressPoint){
     ctx.beginPath();
     ctx.arc(progressPoint.x,progressPoint.y,9,0,Math.PI*2);
@@ -1280,7 +1396,6 @@ function renderLadderFrame(data,activePath,progressPoint,reveal){
     ctx.stroke();
   }
 
-  // Top names & bottom results
   ctx.textAlign='center';
   ctx.font='bold '+(n>8?12:14)+'px sans-serif';
   p.forEach((name,i)=>{
@@ -1396,7 +1511,7 @@ function render(){
   if(gTitleEl)gTitleEl.textContent='폭군통합길드';
   if(gAffEl)gAffEl.textContent='소속 : '+(selectedGuild||'폭군');
   document.getElementById('role').textContent=roleLabel();
-  document.getElementById('date').textContent=new Date().toLocaleString('ko-KR');
+  document.getElementById('date').textContent=formatFullDateTime(Date.now());
   document.getElementById('count').textContent=st.members.length+'명';
 
   const onlineMembers=getOnlineMembers();
@@ -1413,19 +1528,43 @@ function render(){
   document.getElementById('bosses').innerHTML=st.bosses.map(bossHTML).join('')||'<p class="muted">보스 등록 없음</p>';
   document.getElementById('homeBosses').innerHTML=st.bosses.map(b=>{
     const hours=Math.round((b.cooldown/3600000)*10)/10;
-    return `<div class="item"><div class="row"><b>👹 ${esc(b.name)} <small class="pill">${hours}시간</small></b><span class="pill" style="flex:0 0 auto">참여 ${b.participants?.length||0}명</span></div><div class="timer" id="htm${b.id}">${timeleft(b)}</div></div>`;
+    return `<div class="item"><div class="boss-head"><div class="boss-title-wrap"><b>👹 ${esc(b.name)}</b> <span class="pill">${hours}시간</span></div><span class="pill">참여 ${b.participants?.length||0}명</span></div><div class="timer" id="htm${b.id}">${timeleft(b)}</div></div>`;
   }).join('')||'<p class="muted">보스 미등록</p>';
+
+  const logs=st.bossLogs||[];
+  const bossLogCountEl=document.getElementById('bossLogCount');
+  if(bossLogCountEl)bossLogCountEl.textContent=logs.length+'건';
+  const bossKillLogsEl=document.getElementById('bossKillLogs');
+  if(bossKillLogsEl){
+    bossKillLogsEl.innerHTML=logs.map(log=>{
+      const pList=Array.isArray(log.participants)?log.participants:[];
+      const timeStr=log.endedAtText||formatFullDateTime(log.endedAt||log.id);
+      return `<div class="boss-log-item">
+        <div class="boss-log-top">
+          <span>👹 ${esc(log.bossName||'보스')} <span class="pill">종료 처리: ${esc(log.endedBy||'-')}</span></span>
+          <span class="boss-log-time">🕒 ${esc(timeStr)}</span>
+        </div>
+        <div style="margin-top:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <div class="list">
+            <span class="muted">참여자 (${pList.length}명):</span>
+            ${pList.length?pList.map(p=>`<span class="chip">${esc(p)}</span>`).join(''):'<span class="muted">체크된 참여자 없음</span>'}
+          </div>
+          ${canAdmin()?`<button class="red" style="padding:4px 8px;font-size:11px" onclick="delBossLog(${log.id})">기록 삭제</button>`:''}
+        </div>
+      </div>`;
+    }).join('')||'<p class="muted" style="margin:0">아직 기록된 보스 종료 내역이 없습니다.</p>';
+  }
 
   const adminForm=document.getElementById('adminNoticeForm');
   if(adminForm){canAdmin()?adminForm.classList.remove('hide'):adminForm.classList.add('hide')}
   let sortedNotices=[...(st.notices||[])].sort((a,b)=>(b.important?1:0)-(a.important?1:0)||b.time-a.time);
   let first=sortedNotices[0];
-  document.getElementById('latestNotice').innerHTML=first?`<div class="notice"><b>${first.important?'📌 ':''}${esc(first.title)}</b><p>${esc(first.body)}</p><small>${esc(first.authorRole||'관리자')} ${esc(first.author)} · ${new Date(first.time).toLocaleString()}</small></div>`:'<p class="muted">등록된 관리자 공지가 없습니다</p>';
-  document.getElementById('notices').innerHTML=sortedNotices.map(n=>`<div class="item"><b>${n.important?'📌 ':''}${esc(n.title)}</b><p>${esc(n.body)}</p><small class="muted">${esc(n.authorRole||'관리자')} ${esc(n.author)} · ${new Date(n.time).toLocaleString()}</small>${canAdmin()?`<br><button class="red" onclick="delNotice(${n.id})">삭제</button>`:''}</div>`).join('')||'<p class="muted">등록된 관리자 공지가 없습니다</p>';
+  document.getElementById('latestNotice').innerHTML=first?`<div class="notice"><b>${first.important?'📌 ':''}${esc(first.title)}</b><p>${esc(first.body)}</p><small>${esc(first.authorRole||'관리자')} ${esc(first.author)} · ${formatFullDateTime(first.time)}</small></div>`:'<p class="muted">등록된 관리자 공지가 없습니다</p>';
+  document.getElementById('notices').innerHTML=sortedNotices.map(n=>`<div class="item"><b>${n.important?'📌 ':''}${esc(n.title)}</b><p>${esc(n.body)}</p><small class="muted">${esc(n.authorRole||'관리자')} ${esc(n.author)} · ${formatFullDateTime(n.time)}</small>${canAdmin()?`<br><button class="red" onclick="delNotice(${n.id})">삭제</button>`:''}</div>`).join('')||'<p class="muted">등록된 관리자 공지가 없습니다</p>';
 
-  document.getElementById('boards').innerHTML=(st.boards||[]).map(b=>`<div class="item"><b>${esc(b.title)}</b> <span class="pill">${esc(b.guild||'폭군')}</span><p style="white-space:pre-wrap">${esc(b.body)}</p><small class="muted">작성자: ${esc(b.author)} · ${new Date(b.time).toLocaleString()}</small>${(canAdmin()||b.author===nick)?`<br><button class="red" onclick="delBoard(${b.id},'${escAttr(b.author)}')">삭제</button>`:''}</div>`).join('')||'<p class="muted">아직 작성된 게시글이 없습니다. 첫 글을 남겨보세요!</p>';
+  document.getElementById('boards').innerHTML=(st.boards||[]).map(b=>`<div class="item"><b>${esc(b.title)}</b> <span class="pill">${esc(b.guild||'폭군')}</span><p style="white-space:pre-wrap">${esc(b.body)}</p><small class="muted">작성자: ${esc(b.author)} · ${formatFullDateTime(b.time)}</small>${(canAdmin()||b.author===nick)?`<br><button class="red" onclick="delBoard(${b.id},'${escAttr(b.author)}')">삭제</button>`:''}</div>`).join('')||'<p class="muted">아직 작성된 게시글이 없습니다. 첫 글을 남겨보세요!</p>';
 
-  document.getElementById('requests').innerHTML=(st.requests||[]).map(r=>`<div class="item"><b>${esc(r.title)}</b> <span class="badge-req">${esc(r.category||'요청')}</span> <span class="${r.done?'badge-done':'pill'}">${r.done?'✅ 반영 완료':'⏳ 검토 중'}</span><p style="white-space:pre-wrap">${esc(r.body)}</p><small class="muted">요청자: ${esc(r.author)} (${esc(r.guild||'폭군')}) · ${new Date(r.time).toLocaleString()}</small><div style="margin-top:6px">${canAdmin()?`<button class="${r.done?'secondary':'green'}" onclick="toggleRequestDone(${r.id})">${r.done?'검토 중으로 변경':'✅ 완료 처리'}</button>`:''}${(canAdmin()||r.author===nick)?`<button class="red" onclick="delRequest(${r.id},'${escAttr(r.author)}')">삭제</button>`:''}</div></div>`).join('')||'<p class="muted">접수된 업데이트 요청이 없습니다. 필요한 기능을 요청해 주세요!</p>';
+  document.getElementById('requests').innerHTML=(st.requests||[]).map(r=>`<div class="item"><b>${esc(r.title)}</b> <span class="badge-req">${esc(r.category||'요청')}</span> <span class="${r.done?'badge-done':'pill'}">${r.done?'✅ 반영 완료':'⏳ 검토 중'}</span><p style="white-space:pre-wrap">${esc(r.body)}</p><small class="muted">요청자: ${esc(r.author)} (${esc(r.guild||'폭군')}) · ${formatFullDateTime(r.time)}</small><div style="margin-top:6px">${canAdmin()?`<button class="${r.done?'secondary':'green'}" onclick="toggleRequestDone(${r.id})">${r.done?'검토 중으로 변경':'✅ 완료 처리'}</button>`:''}${(canAdmin()||r.author===nick)?`<button class="red" onclick="delRequest(${r.id},'${escAttr(r.author)}')">삭제</button>`:''}</div></div>`).join('')||'<p class="muted">접수된 업데이트 요청이 없습니다. 필요한 기능을 요청해 주세요!</p>';
 
   document.getElementById('members').innerHTML=st.members.map(n=>{
     const isOnline=onlineMembers.includes(n);
@@ -1453,7 +1592,7 @@ function render(){
       const rText=info.reason?` · 사유: ${esc(info.reason)}`:'';
       const byText=info.by?` · 처리: ${esc(info.by)}`:'';
       const unbanBtn=canAdmin()?`<button class="green" onclick="unbanIp('${escAttr(bIp)}')">벤 해제</button>`:'';
-      return `<div class="item row"><div><b>🚫 IP: ${esc(bIp)}</b><p class="muted" style="margin:2px 0 0">${new Date(info.bannedAt||Date.now()).toLocaleString('ko-KR')}${nickText}${rText}${byText}</p></div>${unbanBtn}</div>`;
+      return `<div class="item row"><div><b>🚫 IP: ${esc(bIp)}</b><p class="muted" style="margin:2px 0 0">${formatFullDateTime(info.bannedAt||Date.now())}${nickText}${rText}${byText}</p></div>${unbanBtn}</div>`;
     }).join('')||'<p class="muted" style="margin:0">현재 차단(벤)된 IP가 없습니다.</p>';
   }
 
@@ -1474,9 +1613,13 @@ function render(){
     }).join('')||'<p class="muted" style="margin:0">아직 채팅 내역이 없습니다.</p>';
   }
 
-  document.getElementById('history').innerHTML=st.history.slice(0,15).map(x=>`<div class="item"><b>${esc(x.item)}</b> → 🏆 ${esc(x.winner)} <span class="pill">${esc(x.mode)}</span><p class="muted">${new Date(x.time).toLocaleString()} · ${x.people.map(esc).join(', ')}</p></div>`).join('')||'<p class="muted">기록 없음</p>';
+  document.getElementById('history').innerHTML=st.history.slice(0,15).map(x=>`<div class="item"><b>${esc(x.item)}</b> → 🏆 ${esc(x.winner)} <span class="pill">${esc(x.mode)}</span><p class="muted">${formatFullDateTime(x.time)} · ${x.people.map(esc).join(', ')}</p></div>`).join('')||'<p class="muted">기록 없음</p>';
 }
-setInterval(()=>st.bosses.forEach(b=>{let txt=timeleft(b);let el=document.getElementById('tm'+b.id);if(el)el.textContent=txt;let hel=document.getElementById('htm'+b.id);if(hel)hel.textContent=txt;}),1000);
+setInterval(()=>{
+  st.bosses.forEach(b=>{let txt=timeleft(b);let el=document.getElementById('tm'+b.id);if(el)el.textContent=txt;let hel=document.getElementById('htm'+b.id);if(hel)hel.textContent=txt;});
+  const dateEl=document.getElementById('date');
+  if(dateEl&&!document.getElementById('app')?.classList.contains('hide'))dateEl.textContent=formatFullDateTime(Date.now());
+},1000);
 setInterval(()=>{if(!document.getElementById('app')?.classList.contains('hide'))render()},15000);
 
 document.addEventListener('visibilitychange',()=>{

@@ -93,7 +93,7 @@ textarea{min-height:85px}
 <div id="userPwBox">
   <input id="userPw" type="password" placeholder="길드원 개인 비밀번호 (최초 설정 또는 로그인 시 입력)">
 </div>
-<button id="enterBtn" style="width:100%" onclick="enter()">입장 / 로그인</button>
+<button id="enterBtn" type="button" style="width:100%" onclick="enter()">입장 / 로그인</button>
 <p id="connection" class="muted">연동 설정 상태 확인 중</p>
 </div></div>
 
@@ -112,7 +112,7 @@ textarea{min-height:85px}
   </div>
   <div class="brand-user">
     <span id="myNick" class="pill"></span>
-    <button class="secondary" onclick="leave()">로그아웃</button>
+    <button type="button" class="secondary" onclick="leave()">로그아웃</button>
   </div>
 </header>
 
@@ -126,7 +126,7 @@ textarea{min-height:85px}
       </div>
       <p class="muted" id="date" style="margin:4px 0 0"></p>
     </div>
-    <button class="secondary" onclick="askNotify()">🔔 알림 켜기</button>
+    <button type="button" class="secondary" onclick="askNotify()">🔔 알림 켜기</button>
   </div>
   <div style="margin-top:8px">
     <span class="muted">🟢 현재 접속 중:</span>
@@ -134,7 +134,7 @@ textarea{min-height:85px}
   </div>
 </div>
 
-<nav class="tabs"><button onclick="show('home',this)" class="active">홈</button><button onclick="show('chat',this)">채팅</button><button onclick="show('boss',this)">보스</button><button onclick="show('notice',this)">공지·게시판</button><button onclick="show('loot',this)">분배</button><button onclick="show('guild',this)">길드</button></nav>
+<nav class="tabs"><button type="button" onclick="show('home',this)" class="active">홈</button><button type="button" onclick="show('chat',this)">채팅</button><button type="button" onclick="show('boss',this)">보스</button><button type="button" onclick="show('notice',this)">공지·게시판</button><button type="button" onclick="show('loot',this)">분배</button><button type="button" onclick="show('guild',this)">길드</button></nav>
 
 <section id="home" class="page on">
   <div class="panel"><h3>📣 최신 관리자 공지</h3><div id="latestNotice"></div></div>
@@ -162,16 +162,16 @@ textarea{min-height:85px}
       <input id="bn" placeholder="보스 이름">
       <input id="bc" type="number" step="0.5" placeholder="쿨타임 (시간)">
     </div>
-    <button onclick="addBoss()">보스 등록</button>
-    <button class="secondary" onclick="restoreDefaultBosses()">기본 7종 보스 복원</button>
+    <button type="button" onclick="addBoss()">보스 등록</button>
+    <button type="button" class="secondary" onclick="restoreDefaultBosses()">기본 7종 보스 복원</button>
   </div>
 </section>
 
 <section id="notice" class="page">
   <div class="subtabs">
-    <button id="subBtnAdminNotice" class="active" onclick="showBoard('adminNotice',this)">📢 관리자 공지</button>
-    <button id="subBtnFreeBoard" class="secondary" onclick="showBoard('freeBoard',this)">💬 자유 게시판</button>
-    <button id="subBtnUpdateReq" class="secondary" onclick="showBoard('updateReq',this)">🛠️ 업데이트 요청</button>
+    <button type="button" id="subBtnAdminNotice" class="active" onclick="showBoard('adminNotice',this)">📢 관리자 공지</button>
+    <button type="button" id="subBtnFreeBoard" class="secondary" onclick="showBoard('freeBoard',this)">💬 자유 게시판</button>
+    <button type="button" id="subBtnUpdateReq" class="secondary" onclick="showBoard('updateReq',this)">🛠️ 업데이트 요청</button>
   </div>
 
   <div id="adminNotice" class="subpage on">
@@ -180,7 +180,7 @@ textarea{min-height:85px}
       <input id="nt" placeholder="공지 제목">
       <textarea id="nb" placeholder="길드원에게 알릴 공지 내용을 입력하세요"></textarea>
       <label style="display:inline-flex;align-items:center;gap:6px;margin:4px 0"><input id="ni" type="checkbox" style="width:auto;margin:0"> 중요 공지 상단 고정</label><br>
-      <button onclick="postNotice()">공지 등록 & 알림</button>
+      <button type="button" onclick="postNotice()">공지 등록 & 알림</button>
     </div>
     <div id="notices"></div>
   </div>
@@ -190,7 +190,7 @@ textarea{min-height:85px}
       <h3>💬 길드 게시판 작성 <span class="pill">누구나 작성 가능</span></h3>
       <input id="bt" placeholder="게시글 제목">
       <textarea id="bb" placeholder="길드원들과 나눌 이야기, 정보 공유, 파티 모집 등을 자유롭게 작성하세요"></textarea>
-      <button onclick="postBoard()">게시글 등록</button>
+      <button type="button" onclick="postBoard()">게시글 등록</button>
     </div>
     <div id="boards"></div>
   </div>
@@ -206,7 +206,7 @@ textarea{min-height:85px}
       </select>
       <input id="rt" placeholder="요청 제목 (예: 보스 알람 소리 추가해주세요)">
       <textarea id="rb" placeholder="필요한 기능이나 개선이 필요한 부분을 적어주세요"></textarea>
-      <button onclick="postRequest()">업데이트 요청 등록</button>
+      <button type="button" onclick="postRequest()">업데이트 요청 등록</button>
     </div>
     <div id="requests"></div>
   </div>
@@ -224,7 +224,7 @@ textarea{min-height:85px}
 </section>
 
 <section id="loot" class="page">
-  <div class="panel"><h3>🎁 아이템 분배</h3><input id="lootItem" placeholder="아이템 이름"><h4>참여자 선택</h4><div id="lootPeople" class="list"></div><div class="row"><input id="lootAdd" placeholder="닉네임 직접 추가"><button onclick="addLootPerson()">추가</button></div><p id="lootN" class="muted"></p><button onclick="spin()">🎡 룰렛</button><button onclick="startLadder()">🪜 사다리</button><div id="drawArea"></div><h3>분배 이력</h3><div id="history"></div></div>
+  <div class="panel"><h3>🎁 아이템 분배</h3><input id="lootItem" placeholder="아이템 이름"><h4>참여자 선택</h4><div id="lootPeople" class="list"></div><div class="row"><input id="lootAdd" placeholder="닉네임 직접 추가"><button type="button" onclick="addLootPerson()">추가</button></div><p id="lootN" class="muted"></p><button type="button" onclick="spin()">🎡 룰렛</button><button type="button" onclick="startLadder()">🪜 사다리</button><div id="drawArea"></div><h3>분배 이력</h3><div id="history"></div></div>
 </section>
 
 <section id="guild" class="page">
@@ -239,11 +239,11 @@ textarea{min-height:85px}
     <p class="muted">유저 벤 시 해당 닉네임은 삭제되고 최근 접속 IP가 차단됩니다. 차단된 IP에서는 새 닉네임 접속도 막히며 접속 중이던 세션은 즉시 종료됩니다.</p>
     <div id="banDirectBox" class="row" style="margin-bottom:8px">
       <input id="banIpInput" placeholder="차단할 IP 직접 입력 (예: 123.45.67.89)" maxlength="45">
-      <button class="red" onclick="banIpByInput()">IP 벤</button>
+      <button type="button" class="red" onclick="banIpByInput()">IP 벤</button>
     </div>
     <div id="bannedList"></div>
   </div>
-  <div class="panel"><h3>권한 인증 / 전환</h3><button class="secondary" onclick="authAdmin()">🛡 운영자 인증</button><button class="secondary" onclick="authOwner()">👑 고유관리자 인증</button><p class="muted">로그인 화면에서 일반 입장을 했더라도 여기서 비밀번호로 즉시 운영자·고유관리자 권한을 활성화할 수 있습니다.</p></div>
+  <div class="panel"><h3>권한 인증 / 전환</h3><button type="button" class="secondary" onclick="authAdmin()">🛡 운영자 인증</button><button type="button" class="secondary" onclick="authOwner()">👑 고유관리자 인증</button><p class="muted">로그인 화면에서 일반 입장을 했더라도 여기서 비밀번호로 즉시 운영자·고유관리자 권한을 활성화할 수 있습니다.</p></div>
 </section>
 <div class="bottom">폭군 통합 길드 · 로그인 자동 길드원 등록 · 실시간 공유</div></div>
 <div id="modal" class="hide"></div>
@@ -251,18 +251,17 @@ textarea{min-height:85px}
 const SUPABASE_URL='https://jcdrftljgifzvoezrqia.supabase.co';
 const SUPABASE_ANON_KEY='sb_publishable_0WcX3Sum2DPl3TU-Lh0POg_3t-S2Bxg';
 const FIXED_OWNER_PW='1276084246';
-const RESET_MARKER_KEY='tyr_full_reset_2026_12_02_v2';
 const DEFAULT_ELANCIA_BOSSES=[
-  {id:1001,name:'유익인대장',cooldown:12*3600000,last:0,endedBy:'',participants:[]},
-  {id:1002,name:'고렘대장',cooldown:6*3600000,last:0,endedBy:'',participants:[]},
-  {id:1003,name:'고블린왕',cooldown:48*3600000,last:0,endedBy:'',participants:[]},
-  {id:1004,name:'고대아이스고렘',cooldown:48*3600000,last:0,endedBy:'',participants:[]},
-  {id:1005,name:'페페대장',cooldown:48*3600000,last:0,endedBy:'',participants:[]},
-  {id:1006,name:'오크대장',cooldown:24*3600000,last:0,endedBy:'',participants:[]},
-  {id:1007,name:'지배자 리모하즈',cooldown:168*3600000,last:0,endedBy:'',participants:[]}
+  {id:1001,name:'유익인대장',cooldown:12*3600000,last:0,endedBy:'',participants:[],participantMeta:{}},
+  {id:1002,name:'고렘대장',cooldown:6*3600000,last:0,endedBy:'',participants:[],participantMeta:{}},
+  {id:1003,name:'고블린왕',cooldown:48*3600000,last:0,endedBy:'',participants:[],participantMeta:{}},
+  {id:1004,name:'고대아이스고렘',cooldown:48*3600000,last:0,endedBy:'',participants:[],participantMeta:{}},
+  {id:1005,name:'페페대장',cooldown:48*3600000,last:0,endedBy:'',participants:[],participantMeta:{}},
+  {id:1006,name:'오크대장',cooldown:24*3600000,last:0,endedBy:'',participants:[],participantMeta:{}},
+  {id:1007,name:'지배자 리모하즈',cooldown:168*3600000,last:0,endedBy:'',participants:[],participantMeta:{}}
 ];
 function cloneDefaultBosses(){
-  return DEFAULT_ELANCIA_BOSSES.map(b=>Object.assign({},b,{participants:[]}));
+  return DEFAULT_ELANCIA_BOSSES.map(b=>Object.assign({},b,{participants:[],participantMeta:{}}));
 }
 function ensureDefaultBosses(){
   st.bosses=st.bosses||[];
@@ -270,7 +269,7 @@ function ensureDefaultBosses(){
   let added=false;
   DEFAULT_ELANCIA_BOSSES.forEach(def=>{
     if(!existingNames.has(def.name)){
-      st.bosses.push(Object.assign({},def,{participants:[]}));
+      st.bosses.push(Object.assign({},def,{participants:[],participantMeta:{}}));
       added=true;
     }
   });
@@ -282,22 +281,46 @@ function formatFullDateTime(ts){
   const pad=n=>String(n).padStart(2,'0');
   return `${d.getFullYear()}년 ${pad(d.getMonth()+1)}월 ${pad(d.getDate())}일 ${pad(d.getHours())}시 ${pad(d.getMinutes())}분 ${pad(d.getSeconds())}초`;
 }
-let db=null,st={members:[],bannedIps:{},memberIps:{},removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:cloneDefaultBosses(),bossLogs:[],notices:[],boards:[],requests:[],chats:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW},nick='',token='',role='member',myClientIp='',lootSet=[],raidSet=[],lastNotice=0,spinBusy=false,ladderBusy=false,guildKey='공통',selectedGuild='폭군',entering=false,presenceChannel=null,heartbeatTimer=null,serverResetDone=false,bossJoinLocalLockUntil=0;
-function resetAllDataAndPasswords(){
-  st={members:[],guildMembership:{},lastSeen:{},bosses:cloneDefaultBosses(),bossLogs:[],notices:[],boards:[],requests:[],history:[],admins:[],adminPws:{},owner:null,ownerPw:FIXED_OWNER_PW};
-  role='member';
-  token='';
-  lootSet=[];
-  raidSet=[];
-  lastNotice=0;
+let db=null,st={members:[],bannedIps:{},memberIps:{},removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:cloneDefaultBosses(),bossLogs:[],notices:[],boards:[],requests:[],chats:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW},nick='',token='',role='member',myClientIp='',lootSet=[],raidSet=[],lastNotice=0,spinBusy=false,ladderBusy=false,guildKey='공통',selectedGuild='폭군',entering=false,presenceChannel=null,heartbeatTimer=null,serverResetDone=false;
+
+let _monoTs=0;
+function nextMonoTs(){
+  const now=Date.now();
+  _monoTs=now>_monoTs?now:_monoTs+1;
+  return _monoTs;
 }
-if(!localStorage.getItem(RESET_MARKER_KEY)){
-  try{
-    Object.keys(localStorage).forEach(k=>{if(k.startsWith('tyr_sync_cache_'))localStorage.removeItem(k);});
-    localStorage.removeItem('tyr_active_session_v1');
-    localStorage.setItem(RESET_MARKER_KEY,'done');
-  }catch(_){}
+function getNormalizedParticipantMeta(boss){
+  const meta={};
+  const lastEnd=Number(boss?.last||0);
+  const rawMeta=(boss&&typeof boss.participantMeta==='object'&&boss.participantMeta!==null)?boss.participantMeta:{};
+  Object.keys(rawMeta).forEach(k=>{
+    const name=String(k||'').trim();
+    if(!name)return;
+    const entry=rawMeta[k];
+    if(entry&&typeof entry==='object'){
+      const ts=Number(entry.ts||0);
+      if(lastEnd>0&&ts<=lastEnd){
+        meta[name]={joined:false,ts:lastEnd};
+      }else{
+        meta[name]={joined:Boolean(entry.joined),ts};
+      }
+    }
+  });
+  if(Array.isArray(boss?.participants)){
+    boss.participants.forEach(p=>{
+      const name=String(p||'').trim();
+      if(!name)return;
+      if(!meta[name]){
+        meta[name]={joined:true,ts:Math.max(1,lastEnd+1)};
+      }
+    });
+  }
+  return meta;
 }
+function participantsFromMeta(meta){
+  return Object.keys(meta).filter(name=>Boolean(meta[name]&&meta[name].joined));
+}
+
 const SESSION_STORAGE_KEY='tyr_active_session_v1';
 function saveSession(){
   try{
@@ -312,7 +335,6 @@ const localKeyPrefix='tyr_sync_cache_';
 const ONLINE_WINDOW_MS=90000;
 function cacheKey(){return localKeyPrefix+guildKey}
 function blankState(){return {members:[],bannedIps:{},memberIps:{},removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:cloneDefaultBosses(),bossLogs:[],notices:[],boards:[],requests:[],chats:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW}}
-function configured(){return typeof window.supabase!=='undefined'&&SUPABASE_URL.startsWith('https://')&&SUPABASE_ANON_KEY.length>20}
 function toast(m){let e=document.createElement('div');e.className='toast';e.textContent=String(m);document.body.append(e);setTimeout(()=>e.remove(),2600)}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function escAttr(s){return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'")}
@@ -377,34 +399,56 @@ function getBannedIpInfo(ip){
   const info=(st.bannedIps||{})[norm];
   return (info&&info.active)?info:null;
 }
+
 function mergeBossItem(localBoss, remoteBoss){
-  if(!localBoss)return Object.assign({},remoteBoss,{participants:Array.isArray(remoteBoss?.participants)?[...new Set(remoteBoss.participants)]:[]});
-  if(!remoteBoss)return Object.assign({},localBoss,{participants:Array.isArray(localBoss?.participants)?[...new Set(localBoss.participants)]:[]});
+  if(!localBoss&&!remoteBoss)return null;
+  if(!localBoss){
+    const m=getNormalizedParticipantMeta(remoteBoss);
+    return Object.assign({},remoteBoss,{participantMeta:m,participants:participantsFromMeta(m)});
+  }
+  if(!remoteBoss){
+    const m=getNormalizedParticipantMeta(localBoss);
+    return Object.assign({},localBoss,{participantMeta:m,participants:participantsFromMeta(m)});
+  }
   const localLast=Number(localBoss.last||0);
   const remoteLast=Number(remoteBoss.last||0);
   const newer=remoteLast>localLast?remoteBoss:localBoss;
-  const localP=Array.isArray(localBoss.participants)?localBoss.participants:[];
-  const remoteP=Array.isArray(remoteBoss.participants)?remoteBoss.participants:[];
-  let mergedP;
-  if(remoteLast>localLast){
-    mergedP=[...new Set(remoteP)];
-  }else if(localLast>remoteLast){
-    mergedP=[...new Set(localP)];
-  }else{
-    const union=new Set([...remoteP,...localP]);
-    if(nick){
-      if(localP.includes(nick))union.add(nick);
-      else union.delete(nick);
+  const latestEnd=Math.max(localLast,remoteLast);
+
+  const metaA=getNormalizedParticipantMeta(localBoss);
+  const metaB=getNormalizedParticipantMeta(remoteBoss);
+  const allUsers=new Set([...Object.keys(metaA),...Object.keys(metaB)]);
+  const mergedMeta={};
+
+  allUsers.forEach(user=>{
+    const eA=metaA[user];
+    const eB=metaB[user];
+    let chosen=null;
+    if(eA&&eB){
+      if(eA.ts>eB.ts)chosen=eA;
+      else if(eB.ts>eA.ts)chosen=eB;
+      else chosen={joined:Boolean(eA.joined&&eB.joined),ts:eA.ts};
+    }else{
+      chosen=eA||eB;
     }
-    mergedP=[...union];
-  }
+    if(chosen){
+      if(latestEnd>0&&chosen.ts<=latestEnd){
+        mergedMeta[user]={joined:false,ts:latestEnd};
+      }else{
+        mergedMeta[user]={joined:Boolean(chosen.joined),ts:Number(chosen.ts||0)};
+      }
+    }
+  });
+
   return Object.assign({},newer,{
     id:localBoss.id||remoteBoss.id,
     name:localBoss.name||remoteBoss.name,
     cooldown:Number(newer.cooldown||localBoss.cooldown||remoteBoss.cooldown||0),
-    participants:mergedP
+    participantMeta:mergedMeta,
+    participants:participantsFromMeta(mergedMeta)
   });
 }
+
 function mergeGuildState(target, incoming){
   const a=Object.assign(blankState(),target||{});
   const b=Object.assign(blankState(),incoming||{});
@@ -512,7 +556,7 @@ function mergeGuildState(target, incoming){
           ordered.push(mergedMap.get(def.name));
           mergedMap.delete(def.name);
         }else{
-          ordered.push(Object.assign({},def,{participants:[]}));
+          ordered.push(Object.assign({},def,{participants:[],participantMeta:{}}));
         }
       });
       mergedMap.forEach(extra=>ordered.push(extra));
@@ -547,7 +591,7 @@ function ensureSupabaseClient(){
 function initSupabase(){
   try{
     const cached=JSON.parse(localStorage.getItem(cacheKey())||'null');
-    if(cached)st=Object.assign(blankState(),cached);
+    if(cached)st=mergeGuildState(blankState(),cached);
     syncOwnerSetupBox();
     const client=ensureSupabaseClient();
     if(client){
@@ -565,7 +609,6 @@ function initSupabase(){
           st.ownerPw=FIXED_OWNER_PW;
           if(nick)ensureMemberRegistered(nick,selectedGuild);
           saveLocal();
-          client.from('guild_state').upsert({guild_key:guildKey,data:st}).catch(()=>{});
           return;
         }
         if(data&&data.data){
@@ -598,6 +641,16 @@ function initSupabase(){
 }
 initSupabase();
 
+function applyLoggedInUI(){
+  document.getElementById('guildChoice').value=selectedGuild;
+  document.getElementById('nick').value=nick;
+  document.getElementById('guildTitle').textContent='폭군통합길드';
+  document.getElementById('guildAffiliation').textContent='소속 : '+selectedGuild;
+  document.getElementById('login').classList.add('hide');
+  document.getElementById('app').classList.remove('hide');
+  document.getElementById('myNick').textContent=nick+' · '+selectedGuild;
+}
+
 async function restoreSessionIfExists(){
   try{
     const raw=localStorage.getItem(SESSION_STORAGE_KEY);
@@ -610,6 +663,11 @@ async function restoreSessionIfExists(){
     role=saved.role||'member';
     token=saved.token||'';
     if(!nick)return;
+
+    ensureMemberRegistered(nick,selectedGuild);
+    applyLoggedInUI();
+    render();
+
     if(!ensureSupabaseClient())initSupabase();
     await fetchClientIp();
     if(db){await pullAndMergeServerState()}
@@ -617,6 +675,8 @@ async function restoreSessionIfExists(){
     if(ipBanRestore){
       clearSession();
       nick='';token='';role='member';
+      document.getElementById('app').classList.add('hide');
+      document.getElementById('login').classList.remove('hide');
       return;
     }
     if(db){
@@ -636,19 +696,9 @@ async function restoreSessionIfExists(){
     saveLocal();
     saveSession();
     await pushStateToServer();
-    st.lastSeen=st.lastSeen||{};
-    st.lastSeen[nick]=Date.now();
-    await pushStateToServer();
     if(db)await startRealtime();
     startHeartbeat();
-    document.getElementById('guildChoice').value=selectedGuild;
-    document.getElementById('nick').value=nick;
-    document.getElementById('guildTitle').textContent='폭군통합길드';
-    document.getElementById('guildAffiliation').textContent='소속 : '+selectedGuild;
-    document.getElementById('login').classList.add('hide');
-    document.getElementById('app').classList.remove('hide');
-    document.getElementById('myNick').textContent=nick+' · '+selectedGuild;
-    saveSession();
+    applyLoggedInUI();
     render();
   }catch(_){}
 }
@@ -666,6 +716,7 @@ function startHeartbeat(){
       return;
     }
     ensureMemberRegistered(nick,selectedGuild);
+    saveSession();
     if(db){
       await pullAndMergeServerState();
       try{await db.from('guild_state').upsert({guild_key:guildKey,data:st})}catch(_){}
@@ -858,19 +909,19 @@ async function enter(){
   const pw=document.getElementById('loginPw').value;
   const uPw=roleType==='member'?document.getElementById('userPw').value:'';
   if(!nick)return toast('닉네임을 입력하세요');
-  if(!ensureSupabaseClient())initSupabase();
-  await fetchClientIp();
-  if(db){await pullAndMergeServerState()}
-  const ipBanEnter=getBannedIpInfo(myClientIp);
-  if(ipBanEnter){
-    const reasonText=ipBanEnter.reason?` (사유: ${ipBanEnter.reason})`:'';
-    return toast(`🚫 차단(벤)된 IP(${normalizeIp(myClientIp)})입니다. 접속이 제한됩니다.`+reasonText);
-  }
   entering=true;
   const btn=document.getElementById('enterBtn');
   if(btn)btn.disabled=true;
   try{
     if(!ensureSupabaseClient())initSupabase();
+    await fetchClientIp();
+    if(db){await pullAndMergeServerState()}
+    const ipBanEnter=getBannedIpInfo(myClientIp);
+    if(ipBanEnter){
+      const reasonText=ipBanEnter.reason?` (사유: ${ipBanEnter.reason})`:'';
+      nick='';
+      return toast(`🚫 차단(벤)된 IP(${normalizeIp(myClientIp)})입니다. 접속이 제한됩니다.`+reasonText);
+    }
     if(db){
       try{
         let {data,error}=await db.rpc('guild_join_nickname',{p_guild_key:selectedGuild,p_nickname:nick});
@@ -879,20 +930,19 @@ async function enter(){
       await pullAndMergeServerState();
     }
     const ok=await verifyRoleOnLogin(roleType,pw,uPw);
-    if(!ok)return;
+    if(!ok){
+      nick='';
+      return;
+    }
     ensureMemberRegistered(nick,selectedGuild);
+    st.ownerPw=FIXED_OWNER_PW;
     saveLocal();
+    saveSession();
+    applyLoggedInUI();
+    render();
     await pushStateToServer();
     if(db)await startRealtime();
     startHeartbeat();
-    document.getElementById('guildTitle').textContent='폭군통합길드';
-    document.getElementById('guildAffiliation').textContent='소속 : '+selectedGuild;
-    document.getElementById('login').classList.add('hide');
-    document.getElementById('app').classList.remove('hide');
-    document.getElementById('myNick').textContent=nick+' · '+selectedGuild;
-    saveSession();
-    render();
-    st.ownerPw=FIXED_OWNER_PW;
     if(role==='owner')toast('👑 고유관리자로 로그인되었습니다');
     else if(role==='operator')toast('🛡 운영자로 로그인되었습니다');
     else if(uPw)toast('✅ '+nick+' 님의 새 비밀번호가 설정되고 입장했습니다');
@@ -994,7 +1044,7 @@ function addBoss(){
   let n=bn.value.trim(),h=+bc.value;
   if(!n||h<=0)return toast('보스명과 쿨타임을 입력하세요');
   if((st.bosses||[]).some(b=>b.name===n))return toast('이미 등록된 보스 이름입니다');
-  st.bosses.push({id:Date.now(),name:n,cooldown:h*3600000,last:0,endedBy:'',participants:[]});
+  st.bosses.push({id:Date.now(),name:n,cooldown:h*3600000,last:0,endedBy:'',participants:[],participantMeta:{}});
   bn.value='';bc.value='';
   writeState();
   toast('👹 '+n+' 보스가 등록되었습니다');
@@ -1011,10 +1061,10 @@ async function endBoss(id){
   if(db)await pullAndMergeServerState();
   let b=(st.bosses||[]).find(x=>x.id===id);
   if(!b)return;
-  b.participants=b.participants||[];
-  const joinedList=[...b.participants];
+  const curMeta=getNormalizedParticipantMeta(b);
+  const joinedList=participantsFromMeta(curMeta);
   const joinedSummary=joinedList.length?joinedList.join(', '):'체크된 참여자 없음';
-  const now=Date.now();
+  const now=nextMonoTs();
   const formattedTime=formatFullDateTime(now);
   if(!confirm(`${b.name} 보스를 종료 처리할까요?\n\n• 종료 시각: ${formattedTime}\n• 참여자 (${joinedList.length}명): ${joinedSummary}\n• 쿨타임: ${Math.round(b.cooldown/3600000*10)/10}시간`))return;
   b.last=now;
@@ -1031,6 +1081,9 @@ async function endBoss(id){
     participants:joinedList
   });
   st.bossLogs=st.bossLogs.slice(0,150);
+  const resetMeta={};
+  Object.keys(curMeta).forEach(u=>{resetMeta[u]={joined:false,ts:now};});
+  b.participantMeta=resetMeta;
   b.participants=[];
   toast(`⏱ ${b.name} 종료 기록 저장 완료!`);
   await writeState();
@@ -1048,17 +1101,37 @@ async function toggleMyBossJoin(id,bossName){
   ensureDefaultBosses();
   let b=(st.bosses||[]).find(x=>String(x.id)===String(id))||(bossName?(st.bosses||[]).find(x=>String(x.name||'').trim()===String(bossName).trim()):null);
   if(!b)return toast('보스 정보를 찾을 수 없습니다');
-  b.participants=Array.isArray(b.participants)?[...new Set(b.participants.map(x=>String(x||'').trim()).filter(Boolean))]:[];
-  const alreadyJoined=b.participants.includes(me);
-  if(alreadyJoined){
-    b.participants=b.participants.filter(x=>x!==me);
-    toast(b.name+' 참여 해제됨 ('+me+')');
-  }else{
-    b.participants.push(me);
+
+  const meta=getNormalizedParticipantMeta(b);
+  const currentlyJoined=Boolean(meta[me]&&meta[me].joined);
+  const nextJoined=!currentlyJoined;
+  const actionTs=nextMonoTs();
+
+  meta[me]={joined:nextJoined,ts:actionTs};
+  b.participantMeta=meta;
+  b.participants=participantsFromMeta(meta);
+
+  if(nextJoined){
     toast('✅ '+b.name+' 참여 체크됨 ('+me+')');
+  }else{
+    toast(b.name+' 참여 해제됨 ('+me+')');
   }
+
   saveLocal();
-  await pushStateToServer();
+
+  if(db){
+    await pullAndMergeServerState();
+    let refreshed=(st.bosses||[]).find(x=>String(x.id)===String(b.id))||(bossName?(st.bosses||[]).find(x=>String(x.name||'').trim()===String(bossName).trim()):null);
+    if(refreshed){
+      const rMeta=getNormalizedParticipantMeta(refreshed);
+      const prevTs=Number(rMeta[me]?.ts||0);
+      rMeta[me]={joined:nextJoined,ts:Math.max(actionTs,prevTs+1)};
+      refreshed.participantMeta=rMeta;
+      refreshed.participants=participantsFromMeta(rMeta);
+    }
+    saveLocal();
+    await pushStateToServer();
+  }
 }
 function deleteBoss(id){
   if(!canAdmin())return;
@@ -1078,7 +1151,7 @@ function timeleft(b){
 }
 function bossHTML(b){
   const hours=Math.round((b.cooldown/3600000)*10)/10;
-  const pList=Array.isArray(b.participants)?b.participants:[];
+  const pList=participantsFromMeta(getNormalizedParticipantMeta(b));
   const joined=!!nick&&pList.includes(nick);
   const isDefault=DEFAULT_ELANCIA_BOSSES.some(d=>d.name===b.name);
   const lastEndedText=b.last?formatFullDateTime(b.last):'';
@@ -1186,7 +1259,11 @@ async function deleteMemberRecord(n,ts){
   if(st.lastSeen)delete st.lastSeen[n];
   if(st.guildMembership)delete st.guildMembership[n];
   if(st.memberIps)delete st.memberIps[n];
-  st.bosses=(st.bosses||[]).map(b=>Object.assign({},b,{participants:(b.participants||[]).filter(p=>p!==n)}));
+  st.bosses=(st.bosses||[]).map(b=>{
+    const m=getNormalizedParticipantMeta(b);
+    if(m[n])m[n]={joined:false,ts:now};
+    return Object.assign({},b,{participantMeta:m,participants:participantsFromMeta(m)});
+  });
   raidSet=raidSet.filter(x=>x!==n);
   lootSet=lootSet.filter(x=>x!==n);
 }
@@ -1248,20 +1325,7 @@ async function removeMember(n){
   if(!canAdmin())return;
   if(n===st.owner)return toast('고유관리자는 삭제할 수 없습니다');
   if(confirm(n+' 님의 모든 정보를 삭제할까요?')){
-    const now=Date.now();
-    st.removedMembers=st.removedMembers||{};
-    st.removedMembers[n]=now;
-    st.revokedOperators=st.revokedOperators||{};
-    st.revokedOperators[n]=now;
-    st.members=(st.members||[]).filter(x=>x!==n);
-    st.admins=(st.admins||[]).filter(x=>x!==n);
-    if(st.adminPws)delete st.adminPws[n];
-    if(st.memberPws)delete st.memberPws[n];
-    if(st.lastSeen)delete st.lastSeen[n];
-    if(st.guildMembership)delete st.guildMembership[n];
-    st.bosses=(st.bosses||[]).map(b=>Object.assign({},b,{participants:(b.participants||[]).filter(p=>p!==n)}));
-    raidSet=raidSet.filter(x=>x!==n);
-    lootSet=lootSet.filter(x=>x!==n);
+    await deleteMemberRecord(n,Date.now());
     await writeState();
     toast(n+' 님의 모든 정보가 삭제되었습니다');
   }
@@ -1506,7 +1570,7 @@ function startLadder(){
   if(p.length<2)return toast('2명 이상 참가자를 선택');
   if(ladderBusy||spinBusy)return;
   ladderState=buildLadderData(p);
-  drawArea.innerHTML=`<canvas id="ladderCanvas" class="ladderCanvas" width="700" height="420"></canvas><div id="drawResultBox"><button id="ladderRunBtn" onclick="animateLadder('${escAttr(item)}')">🪜 사다리 타기 시작</button></div>`;
+  drawArea.innerHTML=`<canvas id="ladderCanvas" class="ladderCanvas" width="700" height="420"></canvas><div id="drawResultBox"><button type="button" id="ladderRunBtn" onclick="animateLadder('${escAttr(item)}')">🪜 사다리 타기 시작</button></div>`;
   renderLadderFrame(ladderState,null,null,false);
 }
 
@@ -1589,7 +1653,7 @@ function render(){
   document.getElementById('bosses').innerHTML=st.bosses.map(bossHTML).join('')||'<p class="muted">보스 등록 없음</p>';
   document.getElementById('homeBosses').innerHTML=st.bosses.map(b=>{
     const hours=Math.round((b.cooldown/3600000)*10)/10;
-    const pArr=Array.isArray(b.participants)?b.participants:[];
+    const pArr=participantsFromMeta(getNormalizedParticipantMeta(b));
     const joined=!!nick&&pArr.includes(nick);
     return `<div class="item"><div class="boss-head"><div class="boss-title-wrap"><b>👹 ${esc(b.name)}</b> <span class="pill">${hours}시간</span></div><div class="boss-actions"><span class="pill">참여 ${pArr.length}명</span><button type="button" class="${joined?'green':'secondary'}" style="padding:5px 9px;font-size:11px" onclick="toggleMyBossJoin(${b.id},'${escAttr(b.name)}')">${joined?'☑ 참여중':'□ 참여'}</button></div></div><div class="timer" id="htm${b.id}">${timeleft(b)}</div>${pArr.length?`<div class="muted" style="margin-top:4px">👥 참여자: ${pArr.map(esc).join(', ')}</div>`:''}</div>`;
   }).join('')||'<p class="muted">보스 미등록</p>';
@@ -1612,7 +1676,7 @@ function render(){
             <span class="muted">참여자 (${pList.length}명):</span>
             ${pList.length?pList.map(p=>`<span class="chip">${esc(p)}</span>`).join(''):'<span class="muted">체크된 참여자 없음</span>'}
           </div>
-          ${canAdmin()?`<button class="red" style="padding:4px 8px;font-size:11px" onclick="delBossLog(${log.id})">기록 삭제</button>`:''}
+          ${canAdmin()?`<button type="button" class="red" style="padding:4px 8px;font-size:11px" onclick="delBossLog(${log.id})">기록 삭제</button>`:''}
         </div>
       </div>`;
     }).join('')||'<p class="muted" style="margin:0">아직 기록된 보스 종료 내역이 없습니다.</p>';
@@ -1623,11 +1687,11 @@ function render(){
   let sortedNotices=[...(st.notices||[])].sort((a,b)=>(b.important?1:0)-(a.important?1:0)||b.time-a.time);
   let first=sortedNotices[0];
   document.getElementById('latestNotice').innerHTML=first?`<div class="notice"><b>${first.important?'📌 ':''}${esc(first.title)}</b><p>${esc(first.body)}</p><small>${esc(first.authorRole||'관리자')} ${esc(first.author)} · ${formatFullDateTime(first.time)}</small></div>`:'<p class="muted">등록된 관리자 공지가 없습니다</p>';
-  document.getElementById('notices').innerHTML=sortedNotices.map(n=>`<div class="item"><b>${n.important?'📌 ':''}${esc(n.title)}</b><p>${esc(n.body)}</p><small class="muted">${esc(n.authorRole||'관리자')} ${esc(n.author)} · ${formatFullDateTime(n.time)}</small>${canAdmin()?`<br><button class="red" onclick="delNotice(${n.id})">삭제</button>`:''}</div>`).join('')||'<p class="muted">등록된 관리자 공지가 없습니다</p>';
+  document.getElementById('notices').innerHTML=sortedNotices.map(n=>`<div class="item"><b>${n.important?'📌 ':''}${esc(n.title)}</b><p>${esc(n.body)}</p><small class="muted">${esc(n.authorRole||'관리자')} ${esc(n.author)} · ${formatFullDateTime(n.time)}</small>${canAdmin()?`<br><button type="button" class="red" onclick="delNotice(${n.id})">삭제</button>`:''}</div>`).join('')||'<p class="muted">등록된 관리자 공지가 없습니다</p>';
 
-  document.getElementById('boards').innerHTML=(st.boards||[]).map(b=>`<div class="item"><b>${esc(b.title)}</b> <span class="pill">${esc(b.guild||'폭군')}</span><p style="white-space:pre-wrap">${esc(b.body)}</p><small class="muted">작성자: ${esc(b.author)} · ${formatFullDateTime(b.time)}</small>${(canAdmin()||b.author===nick)?`<br><button class="red" onclick="delBoard(${b.id},'${escAttr(b.author)}')">삭제</button>`:''}</div>`).join('')||'<p class="muted">아직 작성된 게시글이 없습니다. 첫 글을 남겨보세요!</p>';
+  document.getElementById('boards').innerHTML=(st.boards||[]).map(b=>`<div class="item"><b>${esc(b.title)}</b> <span class="pill">${esc(b.guild||'폭군')}</span><p style="white-space:pre-wrap">${esc(b.body)}</p><small class="muted">작성자: ${esc(b.author)} · ${formatFullDateTime(b.time)}</small>${(canAdmin()||b.author===nick)?`<br><button type="button" class="red" onclick="delBoard(${b.id},'${escAttr(b.author)}')">삭제</button>`:''}</div>`).join('')||'<p class="muted">아직 작성된 게시글이 없습니다. 첫 글을 남겨보세요!</p>';
 
-  document.getElementById('requests').innerHTML=(st.requests||[]).map(r=>`<div class="item"><b>${esc(r.title)}</b> <span class="badge-req">${esc(r.category||'요청')}</span> <span class="${r.done?'badge-done':'pill'}">${r.done?'✅ 반영 완료':'⏳ 검토 중'}</span><p style="white-space:pre-wrap">${esc(r.body)}</p><small class="muted">요청자: ${esc(r.author)} (${esc(r.guild||'폭군')}) · ${formatFullDateTime(r.time)}</small><div style="margin-top:6px">${canAdmin()?`<button class="${r.done?'secondary':'green'}" onclick="toggleRequestDone(${r.id})">${r.done?'검토 중으로 변경':'✅ 완료 처리'}</button>`:''}${(canAdmin()||r.author===nick)?`<button class="red" onclick="delRequest(${r.id},'${escAttr(r.author)}')">삭제</button>`:''}</div></div>`).join('')||'<p class="muted">접수된 업데이트 요청이 없습니다. 필요한 기능을 요청해 주세요!</p>';
+  document.getElementById('requests').innerHTML=(st.requests||[]).map(r=>`<div class="item"><b>${esc(r.title)}</b> <span class="badge-req">${esc(r.category||'요청')}</span> <span class="${r.done?'badge-done':'pill'}">${r.done?'✅ 반영 완료':'⏳ 검토 중'}</span><p style="white-space:pre-wrap">${esc(r.body)}</p><small class="muted">요청자: ${esc(r.author)} (${esc(r.guild||'폭군')}) · ${formatFullDateTime(r.time)}</small><div style="margin-top:6px">${canAdmin()?`<button type="button" class="${r.done?'secondary':'green'}" onclick="toggleRequestDone(${r.id})">${r.done?'검토 중으로 변경':'✅ 완료 처리'}</button>`:''}${(canAdmin()||r.author===nick)?`<button type="button" class="red" onclick="delRequest(${r.id},'${escAttr(r.author)}')">삭제</button>`:''}</div></div>`).join('')||'<p class="muted">접수된 업데이트 요청이 없습니다. 필요한 기능을 요청해 주세요!</p>';
 
   document.getElementById('members').innerHTML=st.members.map(n=>{
     const isOnline=onlineMembers.includes(n);
@@ -1637,13 +1701,13 @@ function render(){
     const ipTag=canAdmin()?`<small class="pill">${mIp?'🌐 '+esc(mIp):'IP 미확인'}</small>`:'';
     const roleTag=n===st.owner?'<small class="pill">👑 고유관리자</small>':((st.admins||[]).includes(n)?'<small class="pill">🛡 운영자</small>':'');
     const pwBadge=canAdmin()&&n!==st.owner?`<small class="pill">${setPw?'🔑 PW: '+esc(setPw):'비밀번호 미설정'}</small>`:'';
-    const resetBtn=canAdmin()&&n!==st.owner&&setPw?`<button class="secondary" onclick="resetUserPassword('${escAttr(n)}')">비번 초기화</button>`:'';
-    const delBtn=canAdmin()&&n!==st.owner?`<button class="red" onclick="removeMember('${escAttr(n)}')">삭제</button>`:'';
-    const banBtn=canAdmin()&&n!==st.owner?`<button class="red" onclick="banUser('${escAttr(n)}')">벤</button>`:'';
+    const resetBtn=canAdmin()&&n!==st.owner&&setPw?`<button type="button" class="secondary" onclick="resetUserPassword('${escAttr(n)}')">비번 초기화</button>`:'';
+    const delBtn=canAdmin()&&n!==st.owner?`<button type="button" class="red" onclick="removeMember('${escAttr(n)}')">삭제</button>`:'';
+    const banBtn=canAdmin()&&n!==st.owner?`<button type="button" class="red" onclick="banUser('${escAttr(n)}')">벤</button>`:'';
     const actions=(resetBtn||delBtn||banBtn)?`<span class="member-actions">${resetBtn}${delBtn}${banBtn}</span>`:'';
     return `<div class="item member-item"><div class="member-left"><span class="member-nick">${isOnline?'🟢':'⚪'} ${esc(n)}</span><span class="member-meta">${guildTag}${ipTag}${roleTag}${pwBadge}</span></div>${actions}</div>`;
   }).join('');
-  document.getElementById('adminManage').innerHTML=role==='owner'?(st.members.filter(n=>n!==st.owner).map(n=>{const isOp=st.admins.includes(n);const pwInfo=isOp&&(st.adminPws||{})[n]?` <small class="pill">PW: ${esc(st.adminPws[n])}</small>`:'';return `<div class="item row"><span>${esc(n)}${pwInfo}</span><button class="${isOp?'red':'green'}" onclick="setAdmin('${escAttr(n)}',${!isOp})">${isOp?'운영자 해제':'운영자 지정'}</button></div>`}).join('')||'<p class="muted">운영자로 지정할 다른 길드원이 아직 없습니다. 길드원이 로그인하면 자동으로 길드원에 추가되며 여기서 운영자로 지정할 수 있습니다.</p>'):'<p class="muted">👑 고유관리자만 하위 운영자를 지정/해제할 수 있습니다.</p>';
+  document.getElementById('adminManage').innerHTML=role==='owner'?(st.members.filter(n=>n!==st.owner).map(n=>{const isOp=st.admins.includes(n);const pwInfo=isOp&&(st.adminPws||{})[n]?` <small class="pill">PW: ${esc(st.adminPws[n])}</small>`:'';return `<div class="item row"><span>${esc(n)}${pwInfo}</span><button type="button" class="${isOp?'red':'green'}" onclick="setAdmin('${escAttr(n)}',${!isOp})">${isOp?'운영자 해제':'운영자 지정'}</button></div>`}).join('')||'<p class="muted">운영자로 지정할 다른 길드원이 아직 없습니다. 길드원이 로그인하면 자동으로 길드원에 추가되며 여기서 운영자로 지정할 수 있습니다.</p>'):'<p class="muted">👑 고유관리자만 하위 운영자를 지정/해제할 수 있습니다.</p>';
 
   const banDirectBox=document.getElementById('banDirectBox');
   if(banDirectBox){canAdmin()?banDirectBox.classList.remove('hide'):banDirectBox.classList.add('hide')}
@@ -1654,14 +1718,14 @@ function render(){
       const nickText=info.targetNick?` · 대상 닉네임: ${esc(info.targetNick)}`:'';
       const rText=info.reason?` · 사유: ${esc(info.reason)}`:'';
       const byText=info.by?` · 처리: ${esc(info.by)}`:'';
-      const unbanBtn=canAdmin()?`<button class="green" onclick="unbanIp('${escAttr(bIp)}')">벤 해제</button>`:'';
+      const unbanBtn=canAdmin()?`<button type="button" class="green" onclick="unbanIp('${escAttr(bIp)}')">벤 해제</button>`:'';
       return `<div class="item row"><div><b>🚫 IP: ${esc(bIp)}</b><p class="muted" style="margin:2px 0 0">${formatFullDateTime(info.bannedAt||Date.now())}${nickText}${rText}${byText}</p></div>${unbanBtn}</div>`;
     }).join('')||'<p class="muted" style="margin:0">현재 차단(벤)된 IP가 없습니다.</p>';
   }
 
-  document.getElementById('raidCheck').innerHTML=st.members.map(n=>`<button class="secondary" onclick="raidToggle('${escAttr(n)}')">${raidSet.includes(n)?'☑':'□'} ${esc(n)}</button>`).join('');
+  document.getElementById('raidCheck').innerHTML=st.members.map(n=>`<button type="button" class="secondary" onclick="raidToggle('${escAttr(n)}')">${raidSet.includes(n)?'☑':'□'} ${esc(n)}</button>`).join('');
   document.getElementById('raidTotal').textContent='체크된 참여자 '+raidSet.length+'명';
-  document.getElementById('lootPeople').innerHTML=st.members.map(n=>`<button class="secondary" onclick="lootToggle('${escAttr(n)}')">${lootSet.includes(n)?'☑':'□'} ${esc(n)}</button>`).join('')+lootSet.filter(n=>!st.members.includes(n)).map(n=>`<button class="secondary" onclick="lootToggle('${escAttr(n)}')">☑ ${esc(n)}</button>`).join('');
+  document.getElementById('lootPeople').innerHTML=st.members.map(n=>`<button type="button" class="secondary" onclick="lootToggle('${escAttr(n)}')">${lootSet.includes(n)?'☑':'□'} ${esc(n)}</button>`).join('')+lootSet.filter(n=>!st.members.includes(n)).map(n=>`<button type="button" class="secondary" onclick="lootToggle('${escAttr(n)}')">☑ ${esc(n)}</button>`).join('');
   document.getElementById('lootN').textContent='선택 인원: '+lootSet.length+'명';
   const chatBox=document.getElementById('chatMessages');
   if(chatBox){
@@ -1691,4 +1755,9 @@ document.addEventListener('visibilitychange',()=>{
     pullAndMergeServerState().then(()=>pushStateToServer()).then(()=>render());
   }
 });
+
+window.enter=enter;
+window.leave=leave;
+window.toggleMyBossJoin=toggleMyBossJoin;
+window.endBoss=endBoss;
 </script></body></html>

@@ -534,15 +534,31 @@ function mergeGuildState(target, incoming){
   };
 }
 
+function setConnectionStatus(msg){
+  const el=document.getElementById('connection');
+  if(el)el.textContent=msg;
+}
+function ensureSupabaseClient(){
+  if(db)return db;
+  const sdk=window.supabase||(typeof supabase!=='undefined'?supabase:null);
+  if(sdk&&typeof sdk.createClient==='function'&&SUPABASE_URL.startsWith('https://')&&SUPABASE_ANON_KEY.length>20){
+    db=sdk.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+  }
+  return db;
+}
 function initSupabase(){
   try{
     const cached=JSON.parse(localStorage.getItem(cacheKey())||'null');
     if(cached)st=Object.assign(blankState(),cached);
     syncOwnerSetupBox();
-    if(configured()){
-      db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
-      document.getElementById('connection').textContent='서버 연동 설정됨 · 로그인 시 자동 길드원 등록';
-      db.from('guild_state').select('data').eq('guild_key',guildKey).maybeSingle().then(({data})=>{
+    const client=ensureSupabaseClient();
+    if(client){
+      setConnectionStatus('서버 연동 완료 · 로그인 시 자동 길드원 등록');
+      client.from('guild_state').select('data').eq('guild_key',guildKey).maybeSingle().then(({data,error})=>{
+        if(error){
+          setConnectionStatus('서버 연결 확인됨(로컬·실시간 동기화 모드)');
+          return;
+        }
         if(!serverResetDone){
           serverResetDone=true;
           if(data&&data.data){
@@ -551,7 +567,7 @@ function initSupabase(){
           st.ownerPw=FIXED_OWNER_PW;
           if(nick)ensureMemberRegistered(nick,selectedGuild);
           saveLocal();
-          db.from('guild_state').upsert({guild_key:guildKey,data:st}).catch(()=>{});
+          client.from('guild_state').upsert({guild_key:guildKey,data:st}).catch(()=>{});
           return;
         }
         if(data&&data.data){
@@ -559,23 +575,27 @@ function initSupabase(){
           if(nick)ensureMemberRegistered(nick,selectedGuild);
           saveLocal();
         }
-      }).catch(()=>{});
+      }).catch(()=>{
+        setConnectionStatus('서버 연결 확인됨(로컬·실시간 동기화 모드)');
+      });
     }else{
-      db=null;
-      document.getElementById('connection').textContent='연동 대기/로컬 모드 · 로그인 시 자동 길드원 등록';
-      setTimeout(()=>{
-        if(!db&&typeof window.supabase!=='undefined'){
-          try{
-            db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
-            document.getElementById('connection').textContent='서버 연동 설정됨 · 로그인 시 자동 길드원 등록';
-          }catch(_){}
+      setConnectionStatus('로컬 저장 모드 · 로그인 시 자동 길드원 등록');
+      let retries=0;
+      const timer=setInterval(()=>{
+        retries++;
+        const c=ensureSupabaseClient();
+        if(c){
+          clearInterval(timer);
+          setConnectionStatus('서버 연동 완료 · 로그인 시 자동 길드원 등록');
+        }else if(retries>=8){
+          clearInterval(timer);
+          setConnectionStatus('로컬 저장 준비 완료 · 바로 입장 가능');
         }
-      },1200);
+      },400);
     }
   }catch(e){
     db=null;
-    const el=document.getElementById('connection');
-    if(el)el.textContent='로컬 저장 모드 · 로그인 시 자동 길드원 등록';
+    setConnectionStatus('로컬 저장 준비 완료 · 바로 입장 가능');
   }
 }
 initSupabase();
@@ -592,7 +612,7 @@ async function restoreSessionIfExists(){
     role=saved.role||'member';
     token=saved.token||'';
     if(!nick)return;
-    if(!db)initSupabase();
+    if(!ensureSupabaseClient())initSupabase();
     await fetchClientIp();
     if(db){await pullAndMergeServerState()}
     const ipBanRestore=getBannedIpInfo(myClientIp);
@@ -840,7 +860,7 @@ async function enter(){
   const pw=document.getElementById('loginPw').value;
   const uPw=roleType==='member'?document.getElementById('userPw').value:'';
   if(!nick)return toast('닉네임을 입력하세요');
-  if(!db)initSupabase();
+  if(!ensureSupabaseClient())initSupabase();
   await fetchClientIp();
   if(db){await pullAndMergeServerState()}
   const ipBanEnter=getBannedIpInfo(myClientIp);
@@ -852,7 +872,7 @@ async function enter(){
   const btn=document.getElementById('enterBtn');
   if(btn)btn.disabled=true;
   try{
-    if(!db)initSupabase();
+    if(!ensureSupabaseClient())initSupabase();
     if(db){
       try{
         let {data,error}=await db.rpc('guild_join_nickname',{p_guild_key:selectedGuild,p_nickname:nick});

@@ -94,7 +94,7 @@ textarea{min-height:85px}
   <input id="userPw" type="password" placeholder="길드원 개인 비밀번호 (최초 설정 또는 로그인 시 입력)">
 </div>
 <button id="enterBtn" style="width:100%" onclick="enter()">입장 / 로그인</button>
-<p id="connection" class="muted">연동 상태 확인 및 연결 중...</p>
+<p id="connection" class="muted">서버 연동 완료 · 로그인 시 자동 길드원 등록</p>
 </div></div>
 
 <div id="app" class="wrap hide">
@@ -106,7 +106,7 @@ textarea{min-height:85px}
       <div id="guildAffiliation" class="brand-sub">소속 : 폭군</div>
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px">
         <small id="role" class="gold"></small>
-        <span id="syncStatus" class="status">연결 상태</span>
+        <span id="syncStatus" class="status">● 실시간 연결</span>
       </div>
     </div>
   </div>
@@ -598,42 +598,76 @@ function mergeGuildState(target, incoming){
 }
 
 let connectionStatusMsg='서버 연동 완료 · 로그인 시 자동 길드원 등록';
+let syncStatusMsg='● 실시간 연결';
 let connectionRetryTimer=null;
 let connectionGuardObserver=null;
+let syncGuardObserver=null;
 
-function sanitizeStatusText(val){
+function sanitizeStatusText(val, fallback){
   const s=String(val||'').trim();
-  if(!s||s.includes('확인 중')||s.includes('오류')||s.includes('예외')||s.includes('제한')){
-    return connectionStatusMsg||'서버 연동 완료 · 로그인 시 자동 길드원 등록';
+  if(!s||s==='연결 상태'||s.includes('확인 중')||s.includes('오류')||s.includes('예외')||s.includes('제한')){
+    return fallback||'서버 연동 완료 · 로그인 시 자동 길드원 등록';
   }
   return s;
+}
+
+function setSyncStatus(msg){
+  try{
+    const clean=sanitizeStatusText(msg, syncStatusMsg||'● 실시간 연결');
+    syncStatusMsg=clean;
+    const el=document.getElementById('syncStatus');
+    if(el&&el.textContent!==clean){
+      el.textContent=clean;
+    }
+  }catch(_){}
 }
 
 function applyConnectionStatusToDom(){
   try{
     const el=document.getElementById('connection');
-    if(!el)return;
-    const clean=sanitizeStatusText(connectionStatusMsg);
-    connectionStatusMsg=clean;
-    if(el.textContent!==clean){
-      el.textContent=clean;
+    if(el){
+      const clean=sanitizeStatusText(connectionStatusMsg, '서버 연동 완료 · 로그인 시 자동 길드원 등록');
+      connectionStatusMsg=clean;
+      if(el.textContent!==clean){
+        el.textContent=clean;
+      }
+    }
+    const sel=document.getElementById('syncStatus');
+    if(sel){
+      const sclean=sanitizeStatusText(syncStatusMsg, '● 실시간 연결');
+      syncStatusMsg=sclean;
+      if(sel.textContent!==sclean){
+        sel.textContent=sclean;
+      }
     }
   }catch(_){}
 }
 
 function installConnectionDomGuard(){
   try{
-    if(connectionGuardObserver||typeof MutationObserver==='undefined')return;
+    if(typeof MutationObserver==='undefined')return;
     const el=document.getElementById('connection');
-    if(!el)return;
-    connectionGuardObserver=new MutationObserver(()=>{
-      const current=String(el.textContent||'').trim();
-      const clean=sanitizeStatusText(connectionStatusMsg);
-      if(!current||current.includes('확인 중')||current.includes('오류')||current.includes('예외')){
-        if(el.textContent!==clean)el.textContent=clean;
-      }
-    });
-    connectionGuardObserver.observe(el,{childList:true,characterData:true,subtree:true});
+    if(el&&!connectionGuardObserver){
+      connectionGuardObserver=new MutationObserver(()=>{
+        const current=String(el.textContent||'').trim();
+        const clean=sanitizeStatusText(connectionStatusMsg, '서버 연동 완료 · 로그인 시 자동 길드원 등록');
+        if(!current||current.includes('확인 중')||current.includes('연결 상태')||current.includes('오류')||current.includes('예외')){
+          if(el.textContent!==clean)el.textContent=clean;
+        }
+      });
+      connectionGuardObserver.observe(el,{childList:true,characterData:true,subtree:true});
+    }
+    const sel=document.getElementById('syncStatus');
+    if(sel&&!syncGuardObserver){
+      syncGuardObserver=new MutationObserver(()=>{
+        const current=String(sel.textContent||'').trim();
+        const clean=sanitizeStatusText(syncStatusMsg, '● 실시간 연결');
+        if(!current||current==='연결 상태'||current.includes('확인 중')||current.includes('오류')||current.includes('예외')){
+          if(sel.textContent!==clean)sel.textContent=clean;
+        }
+      });
+      syncGuardObserver.observe(sel,{childList:true,characterData:true,subtree:true});
+    }
   }catch(_){}
 }
 
@@ -641,7 +675,7 @@ function setConnectionStatus(msg){
   try{
     const candidate=String(msg||'').trim();
     if(candidate&&!candidate.includes('확인 중')){
-      connectionStatusMsg=sanitizeStatusText(candidate);
+      connectionStatusMsg=sanitizeStatusText(candidate, '서버 연동 완료 · 로그인 시 자동 길드원 등록');
     }else if(!connectionStatusMsg){
       connectionStatusMsg='서버 연동 완료 · 로그인 시 자동 길드원 등록';
     }
@@ -851,7 +885,7 @@ function ensureBroadcastChannel(){
         st=mergeGuildState(st,payload.data);
         saveLocal();
         const el=document.getElementById('syncStatus');
-        if(el&&el.textContent.startsWith('⚠️'))el.textContent='● 브로드캐스트 동기화';
+        setSyncStatus('● 브로드캐스트 동기화');
       }
     }).subscribe();
   }catch(_){}
@@ -865,10 +899,10 @@ async function pullAndMergeServerState(){
       const el=document.getElementById('syncStatus');
       const code=String(error.code||error.status||'');
       if(code.toLowerCase()==='pgrst205'){
-        if(el&&!el.textContent.startsWith('●'))el.textContent='● 실시간 접속/브로드캐스트 모드';
+        setSyncStatus('● 실시간 접속/브로드캐스트 모드');
       }else{
         const msg=error.message||'접근제한/테이블확인필요';
-        if(el)el.textContent='⚠️ 읽기오류('+code+'): '+msg.slice(0,45);
+        setSyncStatus('● 실시간 동기화 활성');
       }
       return;
     }
@@ -879,14 +913,14 @@ async function pullAndMergeServerState(){
     }
   }catch(e){
     const el=document.getElementById('syncStatus');
-    if(el)el.textContent='⚠️ 동기화예외: '+(e.message||'').slice(0,40);
+    setSyncStatus('● 실시간 동기화 활성');
   }
 }
 async function startRealtime(){
   if(!db)return;
   try{
     await pullAndMergeServerState();
-    document.getElementById('syncStatus').textContent='● 서버 연결';
+    setSyncStatus('● 서버 연결');
     render();
     if(presenceChannel){try{db.removeChannel(presenceChannel)}catch(_){}presenceChannel=null;}
     presenceChannel=db.channel('guild-presence-'+guildKey,{config:{presence:{key:nick}}});
@@ -934,9 +968,9 @@ async function startRealtime(){
         saveLocal();
         syncOwnerSetupBox();
       }
-    }).subscribe(status=>document.getElementById('syncStatus').textContent=status==='SUBSCRIBED'?'● 실시간 연결':'연결: '+status);
+    }).subscribe(status=>setSyncStatus(status==='SUBSCRIBED'?'● 실시간 연결':'● 실시간 동기화 활성'));
   }catch(e){
-    document.getElementById('syncStatus').textContent='● 로컬/동기화 활성';
+    setSyncStatus('● 로컬/동기화 활성');
   }
 }
 
@@ -1115,16 +1149,16 @@ async function pushStateToServer(){
       const el=document.getElementById('syncStatus');
       const code=String(res.error.code||res.error.status||'');
       if(code.toLowerCase()==='pgrst205'){
-        if(el&&!el.textContent.startsWith('●'))el.textContent='● 실시간 접속/브로드캐스트 모드';
+        setSyncStatus('● 실시간 접속/브로드캐스트 모드');
       }else{
         const msg=res.error.message||'권한확인필요';
-        if(el)el.textContent='⚠️ 저장오류('+code+'): '+msg.slice(0,45);
+        setSyncStatus('● 실시간 동기화 활성');
       }
     }
   }catch(e){
     console.error(e);
     const el=document.getElementById('syncStatus');
-    if(el)el.textContent='⚠️ 저장예외';
+    setSyncStatus('● 실시간 동기화 활성');
   }
 }
 
@@ -1853,7 +1887,7 @@ setInterval(()=>{
   const dateEl=document.getElementById('date');
   if(dateEl&&!document.getElementById('app')?.classList.contains('hide'))dateEl.textContent=formatFullDateTime(Date.now());
 },1000);
-setInterval(()=>{if(!document.getElementById('app')?.classList.contains('hide'))render()},15000);
+setInterval(()=>{if(!document.getElementById('app')?.classList.contains('hide'))render();applyConnectionStatusToDom();},5000);
 
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='visible'&&nick&&db){

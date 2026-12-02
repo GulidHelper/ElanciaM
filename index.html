@@ -154,6 +154,30 @@ const SUPABASE_URL='https://jcdrftljgifzvoezrqia.supabase.co';
 const SUPABASE_ANON_KEY='sb_publishable_0WcX3Sum2DPl3TU-Lh0POg_3t-S2Bxg';
 const FIXED_OWNER_PW='1276084246';
 const RESET_MARKER_KEY='tyr_full_reset_2026_12_02_v2';
+const DEFAULT_ELANCIA_BOSSES=[
+  {id:1001,name:'유익인대장',cooldown:12*3600000,last:0,endedBy:'',participants:[]},
+  {id:1002,name:'고렘대장',cooldown:6*3600000,last:0,endedBy:'',participants:[]},
+  {id:1003,name:'고블린왕',cooldown:48*3600000,last:0,endedBy:'',participants:[]},
+  {id:1004,name:'고대아이스고렘',cooldown:48*3600000,last:0,endedBy:'',participants:[]},
+  {id:1005,name:'페페대장',cooldown:48*3600000,last:0,endedBy:'',participants:[]},
+  {id:1006,name:'오크대장',cooldown:24*3600000,last:0,endedBy:'',participants:[]},
+  {id:1007,name:'지배자 리모하즈',cooldown:168*3600000,last:0,endedBy:'',participants:[]}
+];
+function cloneDefaultBosses(){
+  return DEFAULT_ELANCIA_BOSSES.map(b=>Object.assign({},b,{participants:[]}));
+}
+function ensureDefaultBosses(){
+  st.bosses=st.bosses||[];
+  const existingNames=new Set(st.bosses.map(b=>String(b.name||'').trim()));
+  let added=false;
+  DEFAULT_ELANCIA_BOSSES.forEach(def=>{
+    if(!existingNames.has(def.name)){
+      st.bosses.push(Object.assign({},def,{participants:[]}));
+      added=true;
+    }
+  });
+  return added;
+}
 let db=null,st={members:[],bannedIps:{},memberIps:{},removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:cloneDefaultBosses(),notices:[],boards:[],requests:[],chats:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW},nick='',token='',role='member',myClientIp='',lootSet=[],raidSet=[],lastNotice=0,spinBusy=false,ladderBusy=false,guildKey='공통',selectedGuild='폭군',entering=false,presenceChannel=null,heartbeatTimer=null,serverResetDone=false;
 function resetAllDataAndPasswords(){
   st={members:[],guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],history:[],admins:[],adminPws:{},owner:null,ownerPw:FIXED_OWNER_PW};
@@ -183,30 +207,6 @@ function clearSession(){
 const localKeyPrefix='tyr_sync_cache_';
 const ONLINE_WINDOW_MS=90000;
 function cacheKey(){return localKeyPrefix+guildKey}
-const DEFAULT_ELANCIA_BOSSES=[
-  {id:1001,name:'유익인대장',cooldown:12*3600000,last:0,endedBy:'',participants:[]},
-  {id:1002,name:'고렘대장',cooldown:6*3600000,last:0,endedBy:'',participants:[]},
-  {id:1003,name:'고블린왕',cooldown:48*3600000,last:0,endedBy:'',participants:[]},
-  {id:1004,name:'고대아이스고렘',cooldown:48*3600000,last:0,endedBy:'',participants:[]},
-  {id:1005,name:'페페대장',cooldown:48*3600000,last:0,endedBy:'',participants:[]},
-  {id:1006,name:'오크대장',cooldown:24*3600000,last:0,endedBy:'',participants:[]},
-  {id:1007,name:'지배자 리모하즈',cooldown:168*3600000,last:0,endedBy:'',participants:[]}
-];
-function cloneDefaultBosses(){
-  return DEFAULT_ELANCIA_BOSSES.map(b=>Object.assign({},b,{participants:[]}));
-}
-function ensureDefaultBosses(){
-  st.bosses=st.bosses||[];
-  const existingNames=new Set(st.bosses.map(b=>String(b.name||'').trim()));
-  let added=false;
-  DEFAULT_ELANCIA_BOSSES.forEach(def=>{
-    if(!existingNames.has(def.name)){
-      st.bosses.push(Object.assign({},def,{participants:[]}));
-      added=true;
-    }
-  });
-  return added;
-}
 function blankState(){return {members:[],bannedIps:{},memberIps:{},removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:cloneDefaultBosses(),notices:[],boards:[],requests:[],chats:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW}}
 function configured(){return typeof window.supabase!=='undefined'&&SUPABASE_URL.startsWith('https://')&&SUPABASE_ANON_KEY.length>20}
 function toast(m){let e=document.createElement('div');e.className='toast';e.textContent=String(m);document.body.append(e);setTimeout(()=>e.remove(),2600)}

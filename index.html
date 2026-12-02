@@ -224,7 +224,25 @@ textarea{min-height:85px}
 </section>
 
 <section id="loot" class="page">
-  <div class="panel"><h3>🎁 아이템 분배</h3><input id="lootItem" placeholder="아이템 이름"><h4>참여자 선택</h4><div id="lootPeople" class="list"></div><div class="row"><input id="lootAdd" placeholder="닉네임 직접 추가"><button type="button" onclick="addLootPerson()">추가</button></div><p id="lootN" class="muted"></p><button type="button" onclick="spin()">🎡 룰렛</button><button type="button" onclick="startLadder()">🪜 사다리</button><div id="drawArea"></div><h3>분배 이력</h3><div id="history"></div></div>
+  <div class="panel">
+    <h3>🎁 아이템 분배</h3>
+    <input id="lootItem" placeholder="아이템 이름">
+    <h4>참여자 선택 <span class="pill">다음 게임에도 유지됨</span></h4>
+    <div id="lootPeople" class="list"></div>
+    <div class="row">
+      <input id="lootAdd" placeholder="닉네임 직접 추가">
+      <button type="button" onclick="addLootPerson()">추가</button>
+    </div>
+    <div class="row" style="justify-content:space-between;margin:6px 0 10px">
+      <p id="lootN" class="muted" style="margin:0"></p>
+      <button type="button" class="red" onclick="clearLootPeople()">일괄 체크 해제</button>
+    </div>
+    <button type="button" onclick="spin()">🎡 룰렛</button>
+    <button type="button" onclick="startLadder()">🪜 사다리</button>
+    <div id="drawArea"></div>
+    <h3>분배 이력</h3>
+    <div id="history"></div>
+  </div>
 </section>
 
 <section id="guild" class="page">
@@ -1368,6 +1386,13 @@ async function setAdmin(n,enable){
 
 function addLootPerson(){let n=lootAdd.value.trim();if(n&&!lootSet.includes(n))lootSet.push(n);lootAdd.value='';render()}
 function lootToggle(n){lootSet.includes(n)?lootSet=lootSet.filter(x=>x!==n):lootSet.push(n);render()}
+function clearLootPeople(){
+  if(spinBusy||ladderBusy)return toast('추첨 진행 중에는 초기화할 수 없습니다');
+  if(!lootSet.length)return toast('체크된 참여자가 없습니다');
+  lootSet=[];
+  render();
+  toast('참여자 선택이 모두 해제되었습니다');
+}
 let ladderState=null;
 function saveDraw(item,w,mode,keepVisual){
   const participants=[...lootSet];
@@ -1380,7 +1405,6 @@ function saveDraw(item,w,mode,keepVisual){
   }else{
     drawArea.innerHTML=resHtml;
   }
-  lootSet=[];
   render();
 }
 
@@ -1760,4 +1784,5 @@ window.enter=enter;
 window.leave=leave;
 window.toggleMyBossJoin=toggleMyBossJoin;
 window.endBoss=endBoss;
+window.clearLootPeople=clearLootPeople;
 </script></body></html>

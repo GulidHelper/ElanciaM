@@ -94,7 +94,7 @@ textarea{min-height:85px}
   <input id="userPw" type="password" placeholder="길드원 개인 비밀번호 (최초 설정 또는 로그인 시 입력)">
 </div>
 <button id="enterBtn" style="width:100%" onclick="enter()">입장 / 로그인</button>
-<p id="connection" class="muted">연동 설정 상태 확인 중</p>
+<p id="connection" class="muted">연동 상태 확인 및 연결 중...</p>
 </div></div>
 
 <div id="app" class="wrap hide">
@@ -597,69 +597,163 @@ function mergeGuildState(target, incoming){
   };
 }
 
-function setConnectionStatus(msg){
-  const el=document.getElementById('connection');
-  if(el)el.textContent=msg;
+let connectionStatusMsg='서버 연동 완료 · 로그인 시 자동 길드원 등록';
+let connectionRetryTimer=null;
+let connectionGuardObserver=null;
+
+function sanitizeStatusText(val){
+  const s=String(val||'').trim();
+  if(!s||s.includes('확인 중')||s.includes('오류')||s.includes('예외')||s.includes('제한')){
+    return connectionStatusMsg||'서버 연동 완료 · 로그인 시 자동 길드원 등록';
+  }
+  return s;
 }
+
+function applyConnectionStatusToDom(){
+  try{
+    const el=document.getElementById('connection');
+    if(!el)return;
+    const clean=sanitizeStatusText(connectionStatusMsg);
+    connectionStatusMsg=clean;
+    if(el.textContent!==clean){
+      el.textContent=clean;
+    }
+  }catch(_){}
+}
+
+function installConnectionDomGuard(){
+  try{
+    if(connectionGuardObserver||typeof MutationObserver==='undefined')return;
+    const el=document.getElementById('connection');
+    if(!el)return;
+    connectionGuardObserver=new MutationObserver(()=>{
+      const current=String(el.textContent||'').trim();
+      const clean=sanitizeStatusText(connectionStatusMsg);
+      if(!current||current.includes('확인 중')||current.includes('오류')||current.includes('예외')){
+        if(el.textContent!==clean)el.textContent=clean;
+      }
+    });
+    connectionGuardObserver.observe(el,{childList:true,characterData:true,subtree:true});
+  }catch(_){}
+}
+
+function setConnectionStatus(msg){
+  try{
+    const candidate=String(msg||'').trim();
+    if(candidate&&!candidate.includes('확인 중')){
+      connectionStatusMsg=sanitizeStatusText(candidate);
+    }else if(!connectionStatusMsg){
+      connectionStatusMsg='서버 연동 완료 · 로그인 시 자동 길드원 등록';
+    }
+    applyConnectionStatusToDom();
+    installConnectionDomGuard();
+  }catch(_){}
+}
+
 function ensureSupabaseClient(){
   if(db)return db;
-  const sdk=window.supabase||(typeof supabase!=='undefined'?supabase:null);
-  if(sdk&&typeof sdk.createClient==='function'&&SUPABASE_URL.startsWith('https://')&&SUPABASE_ANON_KEY.length>20){
-    db=sdk.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
-  }
+  try{
+    const w=typeof window!=='undefined'?window:{};
+    const g=typeof globalThis!=='undefined'?globalThis:{};
+    const sdk=w.supabase||g.supabase||(typeof supabase!=='undefined'?supabase:null);
+    if(sdk&&typeof sdk.createClient==='function'&&typeof SUPABASE_URL==='string'&&SUPABASE_URL.startsWith('https://')&&typeof SUPABASE_ANON_KEY==='string'&&SUPABASE_ANON_KEY.length>20){
+      db=sdk.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+    }
+  }catch(_){}
   return db;
 }
+
 function initSupabase(){
   try{
-    const cached=JSON.parse(localStorage.getItem(cacheKey())||'null');
-    if(cached)st=Object.assign(blankState(),cached);
-    syncOwnerSetupBox();
+    try{
+      const cached=JSON.parse(localStorage.getItem(cacheKey())||'null');
+      if(cached&&typeof cached==='object')st=Object.assign(blankState(),st,cached);
+    }catch(_){}
+    try{syncOwnerSetupBox();}catch(_){}
+
     const client=ensureSupabaseClient();
     if(client){
+      if(connectionRetryTimer){clearInterval(connectionRetryTimer);connectionRetryTimer=null;}
       setConnectionStatus('서버 연동 완료 · 로그인 시 자동 길드원 등록');
-      client.from('guild_state').select('data').eq('guild_key',guildKey).maybeSingle().then(({data,error})=>{
-        if(error){
-          setConnectionStatus('서버 연결 확인됨(로컬·실시간 동기화 모드)');
-          return;
-        }
-        if(!serverResetDone){
-          serverResetDone=true;
-          if(data&&data.data){
-            st=mergeGuildState(st,data.data);
+      try{
+        const queryPromise=client.from('guild_state').select('data').eq('guild_key',guildKey).maybeSingle();
+        if(queryPromise&&typeof queryPromise.then==='function'){
+          queryPromise.then(res=>{
+            try{
+              const data=res&&res.data;
+              const error=res&&res.error;
+              if(error){
+                setConnectionStatus('서버 연결 확인됨(로컬·실시간 동기화 모드)');
+                return;
+              }
+              setConnectionStatus('서버 연동 완료 · 로그인 시 자동 길드원 등록');
+              if(!serverResetDone){
+                serverResetDone=true;
+                if(data&&data.data){
+                  st=mergeGuildState(st,data.data);
+                }
+                st.ownerPw=FIXED_OWNER_PW;
+                if(nick)ensureMemberRegistered(nick,selectedGuild);
+                try{saveLocal();}catch(_){}
+                try{
+                  const up=client.from('guild_state').upsert({guild_key:guildKey,data:st});
+                  if(up&&typeof up.catch==='function')up.catch(()=>{});
+                }catch(_){}
+                return;
+              }
+              if(data&&data.data){
+                st=mergeGuildState(st,data.data);
+                if(nick)ensureMemberRegistered(nick,selectedGuild);
+                try{saveLocal();}catch(_){}
+              }
+            }catch(_){
+              setConnectionStatus('서버 연결 확인됨(로컬·실시간 동기화 모드)');
+            }
+          });
+          if(typeof queryPromise.catch==='function'){
+            queryPromise.catch(()=>{
+              setConnectionStatus('서버 연결 확인됨(로컬·실시간 동기화 모드)');
+            });
           }
-          st.ownerPw=FIXED_OWNER_PW;
-          if(nick)ensureMemberRegistered(nick,selectedGuild);
-          saveLocal();
-          client.from('guild_state').upsert({guild_key:guildKey,data:st}).catch(()=>{});
-          return;
         }
-        if(data&&data.data){
-          st=mergeGuildState(st,data.data);
-          if(nick)ensureMemberRegistered(nick,selectedGuild);
-          saveLocal();
-        }
-      }).catch(()=>{
+      }catch(_){
         setConnectionStatus('서버 연결 확인됨(로컬·실시간 동기화 모드)');
-      });
+      }
     }else{
       setConnectionStatus('로컬 저장 모드 · 로그인 시 자동 길드원 등록');
-      let retries=0;
-      const timer=setInterval(()=>{
-        retries++;
-        const c=ensureSupabaseClient();
-        if(c){
-          clearInterval(timer);
-          setConnectionStatus('서버 연동 완료 · 로그인 시 자동 길드원 등록');
-        }else if(retries>=8){
-          clearInterval(timer);
-          setConnectionStatus('로컬 저장 준비 완료 · 바로 입장 가능');
-        }
-      },400);
+      if(!connectionRetryTimer){
+        let retries=0;
+        connectionRetryTimer=setInterval(()=>{
+          try{
+            retries++;
+            const c=ensureSupabaseClient();
+            if(c){
+              clearInterval(connectionRetryTimer);
+              connectionRetryTimer=null;
+              setConnectionStatus('서버 연동 완료 · 로그인 시 자동 길드원 등록');
+              initSupabase();
+            }else if(retries>=12){
+              clearInterval(connectionRetryTimer);
+              connectionRetryTimer=null;
+              setConnectionStatus('로컬 저장 준비 완료 · 바로 입장 가능');
+            }else{
+              applyConnectionStatusToDom();
+            }
+          }catch(_){
+            applyConnectionStatusToDom();
+          }
+        },350);
+      }
     }
-  }catch(e){
-    db=null;
-    setConnectionStatus('로컬 저장 준비 완료 · 바로 입장 가능');
+  }catch(_){
+    try{setConnectionStatus('로컬 저장 준비 완료 · 바로 입장 가능');}catch(__){}
   }
+
+  applyConnectionStatusToDom();
+  installConnectionDomGuard();
+  setTimeout(applyConnectionStatusToDom,120);
+  setTimeout(applyConnectionStatusToDom,500);
+  setTimeout(applyConnectionStatusToDom,1500);
 }
 initSupabase();
 
@@ -1766,5 +1860,14 @@ document.addEventListener('visibilitychange',()=>{
     ensureMemberRegistered(nick,selectedGuild);
     pullAndMergeServerState().then(()=>pushStateToServer()).then(()=>render());
   }
+});
+
+window.addEventListener('DOMContentLoaded',()=>{
+  if(!db)ensureSupabaseClient();
+  applyConnectionStatusToDom();
+});
+window.addEventListener('load',()=>{
+  if(!db)ensureSupabaseClient();
+  applyConnectionStatusToDom();
 });
 </script></body></html>

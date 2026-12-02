@@ -377,34 +377,24 @@ function getBannedIpInfo(ip){
   const info=(st.bannedIps||{})[norm];
   return (info&&info.active)?info:null;
 }
-function normalizeParticipantMap(rawMap, participantsArr, fallbackTs){
-  const out=Object.assign({},rawMap||{});
-  if(Array.isArray(participantsArr)){
-    participantsArr.forEach(p=>{
-      const name=String(p||'').trim();
-      if(!name)return;
-      if(!out[name] || out[name].joined !== true){
-        out[name]={joined:true,updatedAt:Number(out[name]?.updatedAt||fallbackTs||1)};
-      }
-    });
-  }
-  return out;
-}
+
 
 function mergeBossItem(localBoss, remoteBoss){
   if(!localBoss&&!remoteBoss)return null;
   if(!localBoss){
     const rP=Array.isArray(remoteBoss.participants)?[...new Set(remoteBoss.participants.map(x=>String(x||'').trim()).filter(Boolean))]:[];
+    const rMeta=normalizeParticipantMap(remoteBoss.participantMeta,rP,Number(remoteBoss.last||1));
     return Object.assign({},remoteBoss,{
-      participants:rP,
-      participantMeta:normalizeParticipantMap(remoteBoss.participantMeta,rP,Number(remoteBoss.last||1))
+      participantMeta:rMeta,
+      participants:deriveParticipantsFromMeta(rMeta)
     });
   }
   if(!remoteBoss){
     const lP=Array.isArray(localBoss.participants)?[...new Set(localBoss.participants.map(x=>String(x||'').trim()).filter(Boolean))]:[];
+    const lMeta=normalizeParticipantMap(localBoss.participantMeta,lP,Number(localBoss.last||1));
     return Object.assign({},localBoss,{
-      participants:lP,
-      participantMeta:normalizeParticipantMap(localBoss.participantMeta,lP,Number(localBoss.last||1))
+      participantMeta:lMeta,
+      participants:deriveParticipantsFromMeta(lMeta)
     });
   }
   const localLast=Number(localBoss.last||0);
@@ -413,32 +403,15 @@ function mergeBossItem(localBoss, remoteBoss){
   const localP=Array.isArray(localBoss.participants)?[...new Set(localBoss.participants.map(x=>String(x||'').trim()).filter(Boolean))]:[];
   const remoteP=Array.isArray(remoteBoss.participants)?[...new Set(remoteBoss.participants.map(x=>String(x||'').trim()).filter(Boolean))]:[];
 
-  if(remoteLast>localLast){
-    const resetP=[...remoteP];
-    return Object.assign({},newer,{
-      id:localBoss.id||remoteBoss.id,
-      name:localBoss.name||remoteBoss.name,
-      cooldown:Number(newer.cooldown||localBoss.cooldown||remoteBoss.cooldown||0),
-      participants:resetP,
-      participantMeta:normalizeParticipantMap(remoteBoss.participantMeta,resetP,remoteLast)
-    });
-  }
-  if(localLast>remoteLast){
-    const resetP=[...localP];
-    return Object.assign({},newer,{
-      id:localBoss.id||remoteBoss.id,
-      name:localBoss.name||remoteBoss.name,
-      cooldown:Number(newer.cooldown||localBoss.cooldown||remoteBoss.cooldown||0),
-      participants:resetP,
-      participantMeta:normalizeParticipantMap(localBoss.participantMeta,resetP,localLast)
-    });
-  }
-
-  const metaA=normalizeParticipantMap(localBoss.participantMeta,localP,1);
-  const metaB=normalizeParticipantMap(remoteBoss.participantMeta,remoteP,1);
+  const metaA=normalizeParticipantMap(localBoss.participantMeta,localP,Math.max(1,localLast));
+  const metaB=normalizeParticipantMap(remoteBoss.participantMeta,remoteP,Math.max(1,remoteLast));
   const allNames=new Set([...Object.keys(metaA),...Object.keys(metaB),...localP,...remoteP]);
   const mergedMeta={};
-  const mergedP=[];
+
+  // If a boss was ended more recently on one side, any participant toggle recorded AFTER that boss end still applies;
+  // older pre-end entries before newer boss end are cleared.
+  const newerEndTs=Math.max(localLast,remoteLast);
+  const endCutoffSeq=newerEndTs>0 ? newerEndTs*1000 : 0;
 
   allNames.forEach(name=>{
     if(!name)return;
@@ -450,24 +423,44 @@ function mergeBossItem(localBoss, remoteBoss){
       const tsB=Number(entryB.updatedAt||0);
       if(tsA>tsB)chosen=entryA;
       else if(tsB>tsA)chosen=entryB;
-      else chosen={joined:Boolean(entryA.joined && entryB.joined),updatedAt:tsA};
+      else {
+        // Tie-breaker: if one explicitly says false and the other true with identical timestamp, prefer explicit false on cancel
+        chosen={joined:Boolean(entryA.joined && entryB.joined),updatedAt:tsA};
+      }
     }else if(entryA){
       chosen=entryA;
     }else if(entryB){
       chosen=entryB;
     }
     if(chosen){
-      mergedMeta[name]={joined:Boolean(chosen.joined),updatedAt:Number(chosen.updatedAt||0)};
-      if(chosen.joined)mergedP.push(name);
+      const cTs=Number(chosen.updatedAt||0);
+      if(remoteLast>localLast && cTs>0 && cTs<endCutoffSeq){
+        // Pre-end stale entry overwritten by newer server boss-end
+        mergedMeta[name]={joined:false,updatedAt:endCutoffSeq};
+      }else if(localLast>remoteLast && cTs>0 && cTs<endCutoffSeq){
+        mergedMeta[name]={joined:false,updatedAt:endCutoffSeq};
+      }else{
+        mergedMeta[name]={joined:Boolean(chosen.joined),updatedAt:cTs};
+      }
     }
   });
+
+  // If local user recently toggled their own participation, keep their latest local state for `me`
+  const meName=String(nick||'').trim();
+  if(meName && Date.now() < bossJoinLocalLockUntil && metaA[meName]){
+    const myLocal=metaA[meName];
+    const myMerged=mergedMeta[meName];
+    if(!myMerged || Number(myLocal.updatedAt||0) >= Number(myMerged.updatedAt||0)){
+      mergedMeta[meName]={joined:Boolean(myLocal.joined),updatedAt:Number(myLocal.updatedAt||nextEventTs(0))};
+    }
+  }
 
   return Object.assign({},newer,{
     id:localBoss.id||remoteBoss.id,
     name:localBoss.name||remoteBoss.name,
     cooldown:Number(newer.cooldown||localBoss.cooldown||remoteBoss.cooldown||0),
-    participants:mergedP,
-    participantMeta:mergedMeta
+    participantMeta:mergedMeta,
+    participants:deriveParticipantsFromMeta(mergedMeta)
   });
 }
 function mergeGuildState(target, incoming){
@@ -860,7 +853,9 @@ function startHeartbeat(){
     }
     ensureMemberRegistered(nick,selectedGuild);
     if(db){
-      await pullAndMergeServerState();
+      if(Date.now() >= bossJoinLocalLockUntil){
+        await pullAndMergeServerState();
+      }
       try{await db.from('guild_state').upsert({guild_key:guildKey,data:st})}catch(_){}
     }else{
       saveLocal();
@@ -1295,6 +1290,52 @@ function delBossLog(id){
   writeState();
   toast('처치 기록이 삭제되었습니다');
 }
+// Monotonic logical clock so client clock skew or rapid toggle never reverses user action order
+let logicalEventSeq = Date.now() * 1000;
+function nextEventTs(minFloor){
+  const wallNow = Date.now() * 1000;
+  const floorVal = Number(minFloor || 0) * 1000;
+  logicalEventSeq = Math.max(logicalEventSeq + 1, wallNow, floorVal + 1);
+  return logicalEventSeq;
+}
+
+function getBossKey(b){
+  return String(b?.name || b?.id || '').trim();
+}
+
+function normalizeParticipantMap(rawMap, participantsArr, fallbackTs){
+  const out = {};
+  const baseTs = Number(fallbackTs || 1);
+  if(rawMap && typeof rawMap === 'object'){
+    Object.keys(rawMap).forEach(k=>{
+      const name = String(k || '').trim();
+      if(!name)return;
+      const item = rawMap[k];
+      if(item && typeof item === 'object'){
+        out[name] = {
+          joined: Boolean(item.joined),
+          updatedAt: Number(item.updatedAt || baseTs)
+        };
+      }
+    });
+  }
+  if(Array.isArray(participantsArr)){
+    participantsArr.forEach(p=>{
+      const name = String(p || '').trim();
+      if(!name)return;
+      if(!out[name]){
+        out[name] = { joined: true, updatedAt: baseTs };
+      }
+    });
+  }
+  return out;
+}
+
+function deriveParticipantsFromMeta(meta){
+  if(!meta || typeof meta !== 'object')return [];
+  return Object.keys(meta).filter(name => Boolean(meta[name] && meta[name].joined));
+}
+
 async function toggleMyBossJoin(id,bossName){
   const me=String(nick||document.getElementById('nick')?.value||'').trim();
   if(!me)return toast('로그인 후 참여를 선택할 수 있습니다');
@@ -1302,22 +1343,26 @@ async function toggleMyBossJoin(id,bossName){
   ensureDefaultBosses();
   let b=(st.bosses||[]).find(x=>String(x.id)===String(id))||(bossName?(st.bosses||[]).find(x=>String(x.name||'').trim()===String(bossName).trim()):null);
   if(!b)return toast('보스 정보를 찾을 수 없습니다');
-  b.participants=Array.isArray(b.participants)?[...new Set(b.participants.map(x=>String(x||'').trim()).filter(Boolean))]:[];
-  b.participantMeta=normalizeParticipantMap(b.participantMeta,b.participants,Number(b.last||1));
-  const nowTs=Date.now();
-  const prevTs=Number(b.participantMeta[me]?.updatedAt||0);
-  const actionTs=nowTs>prevTs?nowTs:prevTs+1;
-  const alreadyJoined=b.participants.includes(me);
-  if(alreadyJoined){
-    b.participants=b.participants.filter(x=>x!==me);
-    b.participantMeta[me]={joined:false,updatedAt:actionTs};
-    toast(b.name+' 참여 해제됨 ('+me+')');
-  }else{
-    b.participants.push(me);
-    b.participantMeta[me]={joined:true,updatedAt:actionTs};
+
+  const curMeta=normalizeParticipantMap(b.participantMeta,b.participants,Number(b.last||1));
+  const curList=deriveParticipantsFromMeta(curMeta);
+  const alreadyJoined=curList.includes(me);
+  const nextJoined=!alreadyJoined;
+  const prevTs=Number(curMeta[me]?.updatedAt||0);
+  const actionTs=nextEventTs(prevTs);
+
+  curMeta[me]={joined:nextJoined,updatedAt:actionTs};
+  b.participantMeta=curMeta;
+  b.participants=deriveParticipantsFromMeta(curMeta);
+
+  if(nextJoined){
     toast('✅ '+b.name+' 참여 체크됨 ('+me+')');
+  }else{
+    toast(b.name+' 참여 해제됨 ('+me+')');
   }
-  b.participants=[...new Set(b.participants)];
+
+  // Keep local toggle authoritative for `me` across near-simultaneous pulls/pushes
+  bossJoinLocalLockUntil=Date.now()+2500;
   saveLocal();
   await pushStateToServer();
 }

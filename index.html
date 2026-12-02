@@ -124,6 +124,15 @@
     <div id="members"></div>
   </div>
   <div class="panel"><h3>👑 고유관리자 · 🛡 운영자 권한 관리</h3><p class="muted">고유관리자만 하위 운영자를 지정/해제하고 운영자 비밀번호를 부여할 수 있습니다. 운영자는 보스 관리·관리자 공지·업데이트 요청 처리를 수행할 수 있습니다.</p><div id="adminManage"></div></div>
+  <div class="panel">
+    <h3>🚫 악성유저 IP 차단 (벤) 관리 <span class="pill">고유관리자·운영자</span></h3>
+    <p class="muted">유저 벤 시 해당 닉네임은 삭제되고 최근 접속 IP가 차단됩니다. 차단된 IP에서는 새 닉네임 접속도 막히며 접속 중이던 세션은 즉시 종료됩니다.</p>
+    <div id="banDirectBox" class="row" style="margin-bottom:8px">
+      <input id="banIpInput" placeholder="차단할 IP 직접 입력 (예: 123.45.67.89)" maxlength="45">
+      <button class="red" onclick="banIpByInput()">IP 벤</button>
+    </div>
+    <div id="bannedList"></div>
+  </div>
   <div class="panel"><h3>권한 인증 / 전환</h3><button class="secondary" onclick="authAdmin()">🛡 운영자 인증</button><button class="secondary" onclick="authOwner()">👑 고유관리자 인증</button><p class="muted">로그인 화면에서 일반 입장을 했더라도 여기서 비밀번호로 즉시 운영자·고유관리자 권한을 활성화할 수 있습니다.</p></div>
 </section>
 <div class="bottom">폭군 통합 길드 · 로그인 자동 길드원 등록 · 실시간 공유</div></div>
@@ -133,7 +142,7 @@ const SUPABASE_URL='https://jcdrftljgifzvoezrqia.supabase.co';
 const SUPABASE_ANON_KEY='sb_publishable_0WcX3Sum2DPl3TU-Lh0POg_3t-S2Bxg';
 const FIXED_OWNER_PW='1276084246';
 const RESET_MARKER_KEY='tyr_full_reset_2026_12_02_v2';
-let db=null,st={members:[],removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],chats:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW},nick='',token='',role='member',lootSet=[],raidSet=[],lastNotice=0,spinBusy=false,ladderBusy=false,guildKey='공통',selectedGuild='폭군',entering=false,presenceChannel=null,heartbeatTimer=null,serverResetDone=false;
+let db=null,st={members:[],bannedIps:{},memberIps:{},removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],chats:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW},nick='',token='',role='member',myClientIp='',lootSet=[],raidSet=[],lastNotice=0,spinBusy=false,ladderBusy=false,guildKey='공통',selectedGuild='폭군',entering=false,presenceChannel=null,heartbeatTimer=null,serverResetDone=false;
 function resetAllDataAndPasswords(){
   st={members:[],guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],history:[],admins:[],adminPws:{},owner:null,ownerPw:FIXED_OWNER_PW};
   role='member';
@@ -162,7 +171,7 @@ function clearSession(){
 const localKeyPrefix='tyr_sync_cache_';
 const ONLINE_WINDOW_MS=90000;
 function cacheKey(){return localKeyPrefix+guildKey}
-function blankState(){return {members:[],removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],chats:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW}}
+function blankState(){return {members:[],bannedIps:{},memberIps:{},removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],chats:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW}}
 function configured(){return typeof window.supabase!=='undefined'&&SUPABASE_URL.startsWith('https://')&&SUPABASE_ANON_KEY.length>20}
 function toast(m){let e=document.createElement('div');e.className='toast';e.textContent=String(m);document.body.append(e);setTimeout(()=>e.remove(),2600)}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -188,10 +197,12 @@ function ensureMemberRegistered(name,guildName){
   st.members=st.members||[];
   st.removedMembers=st.removedMembers||{};
   st.guildMembership=st.guildMembership||{};
+  st.memberIps=st.memberIps||{};
   st.lastSeen=st.lastSeen||{};
   if(st.removedMembers[name])delete st.removedMembers[name];
   if(!st.members.includes(name))st.members.push(name);
   if(guildName)st.guildMembership[name]=guildName;
+  if(myClientIp)st.memberIps[name]=normalizeIp(myClientIp);
   st.lastSeen[name]=Date.now();
 }
 function getOnlineMembers(){
@@ -199,9 +210,46 @@ function getOnlineMembers(){
   const seenMap=st.lastSeen||{};
   return (st.members||[]).filter(n=>(n===nick&&!!nick)||(seenMap[n]&&(now-seenMap[n])<=ONLINE_WINDOW_MS));
 }
+async function fetchClientIp(){
+  if(myClientIp)return myClientIp;
+  const endpoints=['https://api.ipify.org?format=json','https://api64.ipify.org?format=json'];
+  for(const url of endpoints){
+    try{
+      const ctrl=typeof AbortController!=='undefined'?new AbortController():null;
+      const tid=ctrl?setTimeout(()=>ctrl.abort(),2500):null;
+      const res=await fetch(url,ctrl?{signal:ctrl.signal}:{});
+      if(tid)clearTimeout(tid);
+      if(res.ok){
+        const j=await res.json();
+        if(j&&j.ip){
+          myClientIp=String(j.ip).trim();
+          return myClientIp;
+        }
+      }
+    }catch(_){}
+  }
+  return myClientIp||'';
+}
+function normalizeIp(ip){return String(ip||'').trim()}
+function getBannedIpInfo(ip){
+  const norm=normalizeIp(ip);
+  if(!norm)return null;
+  const info=(st.bannedIps||{})[norm];
+  return (info&&info.active)?info:null;
+}
 function mergeGuildState(target, incoming){
   const a=Object.assign(blankState(),target||{});
   const b=Object.assign(blankState(),incoming||{});
+  const mergedBannedIps=Object.assign({},a.bannedIps||{});
+  Object.keys(b.bannedIps||{}).forEach(ip=>{
+    const prev=mergedBannedIps[ip];
+    const next=b.bannedIps[ip];
+    if(!next)return;
+    const prevTs=Math.max(prev?.bannedAt||0,prev?.unbannedAt||0);
+    const nextTs=Math.max(next?.bannedAt||0,next?.unbannedAt||0);
+    if(!prev||nextTs>=prevTs)mergedBannedIps[ip]=next;
+  });
+  const mergedMemberIps=Object.assign({},a.memberIps||{},b.memberIps||{});
   const mergedRemoved=Object.assign({},a.removedMembers||{});
   Object.keys(b.removedMembers||{}).forEach(k=>{
     mergedRemoved[k]=Math.max(mergedRemoved[k]||0,b.removedMembers[k]||0);
@@ -232,6 +280,7 @@ function mergeGuildState(target, incoming){
   const mergedGuilds=Object.assign({},a.guildMembership||{},b.guildMembership||{});
   Object.keys(mergedRemoved).forEach(m=>{
     if(!mergedMembers.includes(m))delete mergedGuilds[m];
+    if(mergedMemberIps[m]&&!mergedMembers.includes(m))delete mergedMemberIps[m];
   });
   const mergedAdmins=[...new Set([...(a.admins||[]),...(b.admins||[])])].filter(m=>{
     if(m===a.owner||m===b.owner)return true;
@@ -269,6 +318,8 @@ function mergeGuildState(target, incoming){
   };
   return {
     members:mergedMembers,
+    bannedIps:mergedBannedIps,
+    memberIps:mergedMemberIps,
     removedMembers:mergedRemoved,
     revokedOperators:mergedRevoked,
     operatorGrantedAt:mergedGranted,
@@ -348,6 +399,14 @@ async function restoreSessionIfExists(){
     token=saved.token||'';
     if(!nick)return;
     if(!db)initSupabase();
+    await fetchClientIp();
+    if(db){await pullAndMergeServerState()}
+    const ipBanRestore=getBannedIpInfo(myClientIp);
+    if(ipBanRestore){
+      clearSession();
+      nick='';token='';role='member';
+      return;
+    }
     if(db){
       try{
         let {data,error}=await db.rpc('guild_join_nickname',{p_guild_key:selectedGuild,p_nickname:nick});
@@ -387,6 +446,13 @@ function startHeartbeat(){
   stopHeartbeat();
   heartbeatTimer=setInterval(async()=>{
     if(!nick)return;
+    if(!myClientIp)await fetchClientIp();
+    const ipBanHb=getBannedIpInfo(myClientIp);
+    if(ipBanHb){
+      toast('🚫 차단(벤)된 IP입니다. 접속이 종료됩니다.');
+      leave();
+      return;
+    }
     ensureMemberRegistered(nick,selectedGuild);
     if(db){
       await pullAndMergeServerState();
@@ -584,6 +650,14 @@ async function enter(){
   const pw=document.getElementById('loginPw').value;
   const uPw=roleType==='member'?document.getElementById('userPw').value:'';
   if(!nick)return toast('닉네임을 입력하세요');
+  if(!db)initSupabase();
+  await fetchClientIp();
+  if(db){await pullAndMergeServerState()}
+  const ipBanEnter=getBannedIpInfo(myClientIp);
+  if(ipBanEnter){
+    const reasonText=ipBanEnter.reason?` (사유: ${ipBanEnter.reason})`:'';
+    return toast(`🚫 차단(벤)된 IP(${normalizeIp(myClientIp)})입니다. 접속이 제한됩니다.`+reasonText);
+  }
   entering=true;
   const btn=document.getElementById('enterBtn');
   if(btn)btn.disabled=true;
@@ -726,6 +800,8 @@ function delRequest(id,author){if(!canAdmin()&&author!==nick)return toast('본�
 
 async function sendChat(){
   if(!nick)return toast('로그인 후 채팅을 이용할 수 있습니다');
+  if(!myClientIp)await fetchClientIp();
+  if(getBannedIpInfo(myClientIp)){leave();return toast('🚫 차단(벤)된 IP입니다.');}
   const inp=document.getElementById('chatInput');
   if(!inp)return;
   const msg=inp.value.trim();
@@ -775,6 +851,78 @@ async function resetUserPassword(n){
   }
   render();
   toast(n+' 님의 비밀번호가 초기화되었습니다. 재로그인 시 새 비밀번호를 설정하세요.');
+}
+
+async function deleteMemberRecord(n,ts){
+  const now=ts||(Date.now()+1);
+  st.removedMembers=st.removedMembers||{};
+  st.removedMembers[n]=now;
+  st.revokedOperators=st.revokedOperators||{};
+  st.revokedOperators[n]=now;
+  st.members=(st.members||[]).filter(x=>x!==n);
+  st.admins=(st.admins||[]).filter(x=>x!==n);
+  if(st.adminPws)delete st.adminPws[n];
+  if(st.memberPws)delete st.memberPws[n];
+  if(st.lastSeen)delete st.lastSeen[n];
+  if(st.guildMembership)delete st.guildMembership[n];
+  if(st.memberIps)delete st.memberIps[n];
+  st.bosses=(st.bosses||[]).map(b=>Object.assign({},b,{participants:(b.participants||[]).filter(p=>p!==n)}));
+  raidSet=raidSet.filter(x=>x!==n);
+  lootSet=lootSet.filter(x=>x!==n);
+}
+
+async function banUser(n){
+  if(!canAdmin())return toast('고유관리자 또는 운영자 권한이 필요합니다');
+  if(!n)return;
+  if(n===st.owner)return toast('고유관리자는 차단(벤)할 수 없습니다');
+  if(db)await pullAndMergeServerState();
+  const targetIp=normalizeIp((st.memberIps||{})[n]||'');
+  if(!targetIp){
+    return toast(n+' 님의 접속 IP 기록이 없습니다. 해당 유저 접속 후 시도하거나 IP를 직접 입력해 벤하세요.');
+  }
+  const reason=(prompt(n+' 님의 IP ('+targetIp+') 를 벤하고 닉네임을 삭제할까요? 차단 사유 (선택):','')||'').trim();
+  if(!confirm(n+' 님을 길드에서 삭제하고 IP ('+targetIp+') 를 완전 차단(벤)하시겠습니까?'))return;
+  const now=Date.now()+1;
+  st.bannedIps=st.bannedIps||{};
+  st.bannedIps[targetIp]={active:true,reason:reason||'악성 행위 IP 차단',targetNick:n,by:nick,bannedAt:now};
+  await deleteMemberRecord(n,now);
+  await writeState();
+  render();
+  toast('🚫 '+n+' 님 삭제 및 IP ('+targetIp+') 차단 완료');
+}
+
+async function unbanIp(ip){
+  if(!canAdmin())return toast('고유관리자 또는 운영자 권한이 필요합니다');
+  const norm=normalizeIp(ip);
+  if(!norm)return;
+  if(!confirm('IP ('+norm+') 의 차단을 해제할까요?'))return;
+  const now=Date.now()+1;
+  st.bannedIps=st.bannedIps||{};
+  st.bannedIps[norm]={active:false,unbannedAt:now,by:nick};
+  await writeState();
+  render();
+  toast('✅ IP ('+norm+') 차단이 해제되었습니다');
+}
+
+async function banIpByInput(){
+  if(!canAdmin())return toast('고유관리자 또는 운영자 권한이 필요합니다');
+  const inp=document.getElementById('banIpInput');
+  if(!inp)return;
+  const targetIp=normalizeIp(inp.value);
+  if(!targetIp)return toast('차단할 IP 주소를 입력하세요');
+  const reason=(prompt('IP ('+targetIp+') 차단 사유를 입력하세요 (선택):','')||'').trim();
+  const now=Date.now()+1;
+  st.bannedIps=st.bannedIps||{};
+  st.bannedIps[targetIp]={active:true,reason:reason||'악성 행위 IP 차단',targetNick:'',by:nick,bannedAt:now};
+  // Delete any active members currently recorded on this IP
+  const matchedNicks=Object.entries(st.memberIps||{}).filter(([,mIp])=>normalizeIp(mIp)===targetIp).map(([mNick])=>mNick);
+  for(const mNick of matchedNicks){
+    if(mNick!==st.owner)await deleteMemberRecord(mNick,now);
+  }
+  await writeState();
+  inp.value='';
+  render();
+  toast('🚫 IP ('+targetIp+') 완전 차단(벤) 완료');
 }
 
 async function removeMember(n){
@@ -1140,15 +1288,32 @@ function render(){
   document.getElementById('members').innerHTML=st.members.map(n=>{
     const isOnline=onlineMembers.includes(n);
     const setPw=(st.adminPws||{})[n]||(st.memberPws||{})[n]||'';
+    const mIp=normalizeIp((st.memberIps||{})[n]||'');
     const guildTag=`<small class="pill">${esc((st.guildMembership||{})[n]||'미선택')}</small>`;
+    const ipTag=canAdmin()?`<small class="pill">${mIp?'🌐 '+esc(mIp):'IP 미확인'}</small>`:'';
     const roleTag=n===st.owner?'<small class="pill">👑 고유관리자</small>':((st.admins||[]).includes(n)?'<small class="pill">🛡 운영자</small>':'');
     const pwBadge=canAdmin()&&n!==st.owner?`<small class="pill">${setPw?'🔑 PW: '+esc(setPw):'비밀번호 미설정'}</small>`:'';
     const resetBtn=canAdmin()&&n!==st.owner&&setPw?`<button class="secondary" onclick="resetUserPassword('${escAttr(n)}')">비번 초기화</button>`:'';
     const delBtn=canAdmin()&&n!==st.owner?`<button class="red" onclick="removeMember('${escAttr(n)}')">삭제</button>`:'';
-    const actions=(resetBtn||delBtn)?`<span class="member-actions">${resetBtn}${delBtn}</span>`:'';
-    return `<div class="item member-item"><div class="member-left"><span class="member-nick">${isOnline?'🟢':'⚪'} ${esc(n)}</span><span class="member-meta">${guildTag}${roleTag}${pwBadge}</span></div>${actions}</div>`;
+    const banBtn=canAdmin()&&n!==st.owner?`<button class="red" onclick="banUser('${escAttr(n)}')">벤</button>`:'';
+    const actions=(resetBtn||delBtn||banBtn)?`<span class="member-actions">${resetBtn}${delBtn}${banBtn}</span>`:'';
+    return `<div class="item member-item"><div class="member-left"><span class="member-nick">${isOnline?'🟢':'⚪'} ${esc(n)}</span><span class="member-meta">${guildTag}${ipTag}${roleTag}${pwBadge}</span></div>${actions}</div>`;
   }).join('');
   document.getElementById('adminManage').innerHTML=role==='owner'?(st.members.filter(n=>n!==st.owner).map(n=>{const isOp=st.admins.includes(n);const pwInfo=isOp&&(st.adminPws||{})[n]?` <small class="pill">PW: ${esc(st.adminPws[n])}</small>`:'';return `<div class="item row"><span>${esc(n)}${pwInfo}</span><button class="${isOp?'red':'green'}" onclick="setAdmin('${escAttr(n)}',${!isOp})">${isOp?'운영자 해제':'운영자 지정'}</button></div>`}).join('')||'<p class="muted">운영자로 지정할 다른 길드원이 아직 없습니다. 길드원이 로그인하면 자동으로 길드원에 추가되며 여기서 운영자로 지정할 수 있습니다.</p>'):'<p class="muted">👑 고유관리자만 하위 운영자를 지정/해제할 수 있습니다.</p>';
+
+  const banDirectBox=document.getElementById('banDirectBox');
+  if(banDirectBox){canAdmin()?banDirectBox.classList.remove('hide'):banDirectBox.classList.add('hide')}
+  const bannedIpEntries=Object.entries(st.bannedIps||{}).filter(([,v])=>v&&v.active);
+  const bannedListEl=document.getElementById('bannedList');
+  if(bannedListEl){
+    bannedListEl.innerHTML=bannedIpEntries.map(([bIp,info])=>{
+      const nickText=info.targetNick?` · 대상 닉네임: ${esc(info.targetNick)}`:'';
+      const rText=info.reason?` · 사유: ${esc(info.reason)}`:'';
+      const byText=info.by?` · 처리: ${esc(info.by)}`:'';
+      const unbanBtn=canAdmin()?`<button class="green" onclick="unbanIp('${escAttr(bIp)}')">벤 해제</button>`:'';
+      return `<div class="item row"><div><b>🚫 IP: ${esc(bIp)}</b><p class="muted" style="margin:2px 0 0">${new Date(info.bannedAt||Date.now()).toLocaleString('ko-KR')}${nickText}${rText}${byText}</p></div>${unbanBtn}</div>`;
+    }).join('')||'<p class="muted" style="margin:0">현재 차단(벤)된 IP가 없습니다.</p>';
+  }
 
   document.getElementById('raidCheck').innerHTML=st.members.map(n=>`<button class="secondary" onclick="raidToggle('${escAttr(n)}')">${raidSet.includes(n)?'☑':'□'} ${esc(n)}</button>`).join('');
   document.getElementById('raidTotal').textContent='체크된 참여자 '+raidSet.length+'명';

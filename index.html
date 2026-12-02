@@ -282,7 +282,7 @@ function formatFullDateTime(ts){
   const pad=n=>String(n).padStart(2,'0');
   return `${d.getFullYear()}년 ${pad(d.getMonth()+1)}월 ${pad(d.getDate())}일 ${pad(d.getHours())}시 ${pad(d.getMinutes())}분 ${pad(d.getSeconds())}초`;
 }
-let db=null,st={members:[],bannedIps:{},memberIps:{},removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:cloneDefaultBosses(),bossLogs:[],notices:[],boards:[],requests:[],chats:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW},nick='',token='',role='member',myClientIp='',lootSet=[],raidSet=[],lastNotice=0,spinBusy=false,ladderBusy=false,guildKey='공통',selectedGuild='폭군',entering=false,presenceChannel=null,heartbeatTimer=null,serverResetDone=false;
+let db=null,st={members:[],bannedIps:{},memberIps:{},removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:cloneDefaultBosses(),bossLogs:[],notices:[],boards:[],requests:[],chats:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW},nick='',token='',role='member',myClientIp='',lootSet=[],raidSet=[],lastNotice=0,spinBusy=false,ladderBusy=false,guildKey='공통',selectedGuild='폭군',entering=false,presenceChannel=null,heartbeatTimer=null,serverResetDone=false,bossJoinLocalLockUntil=0;
 function resetAllDataAndPasswords(){
   st={members:[],guildMembership:{},lastSeen:{},bosses:cloneDefaultBosses(),bossLogs:[],notices:[],boards:[],requests:[],history:[],admins:[],adminPws:{},owner:null,ownerPw:FIXED_OWNER_PW};
   role='member';
@@ -315,7 +315,7 @@ function blankState(){return {members:[],bannedIps:{},memberIps:{},removedMember
 function configured(){return typeof window.supabase!=='undefined'&&SUPABASE_URL.startsWith('https://')&&SUPABASE_ANON_KEY.length>20}
 function toast(m){let e=document.createElement('div');e.className='toast';e.textContent=String(m);document.body.append(e);setTimeout(()=>e.remove(),2600)}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function escAttr(s){return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'")}
+function escAttr(s){return String(s).replace(/\/g,'\\').replace(/'/g,"\'")}
 function toggleLoginPw(){
   const t=document.getElementById('loginRoleType').value;
   const box=document.getElementById('loginPwBox');
@@ -376,6 +376,36 @@ function getBannedIpInfo(ip){
   if(!norm)return null;
   const info=(st.bannedIps||{})[norm];
   return (info&&info.active)?info:null;
+}
+function mergeBossItem(localBoss, remoteBoss){
+  if(!localBoss)return Object.assign({},remoteBoss,{participants:Array.isArray(remoteBoss?.participants)?[...new Set(remoteBoss.participants)]:[]});
+  if(!remoteBoss)return Object.assign({},localBoss,{participants:Array.isArray(localBoss?.participants)?[...new Set(localBoss.participants)]:[]});
+  const localLast=Number(localBoss.last||0);
+  const remoteLast=Number(remoteBoss.last||0);
+  const newer=remoteLast>localLast?remoteBoss:localBoss;
+  const localP=Array.isArray(localBoss.participants)?localBoss.participants:[];
+  const remoteP=Array.isArray(remoteBoss.participants)?remoteBoss.participants:[];
+  let mergedP;
+  // If remote has a newer boss kill timestamp than local, trust remote participants (which were reset on kill)
+  if(remoteLast>localLast){
+    mergedP=[...new Set(remoteP)];
+  }else if(localLast>remoteLast){
+    mergedP=[...new Set(localP)];
+  }else{
+    // Same round: union other members' participation, while preserving current user's own toggle choice
+    const union=new Set([...remoteP,...localP]);
+    if(nick){
+      if(localP.includes(nick))union.add(nick);
+      else union.delete(nick);
+    }
+    mergedP=[...union];
+  }
+  return Object.assign({},newer,{
+    id:localBoss.id||remoteBoss.id,
+    name:localBoss.name||remoteBoss.name,
+    cooldown:Number(newer.cooldown||localBoss.cooldown||remoteBoss.cooldown||0),
+    participants:mergedP
+  });
 }
 function mergeGuildState(target, incoming){
   const a=Object.assign(blankState(),target||{});
@@ -467,19 +497,27 @@ function mergeGuildState(target, incoming){
     guildMembership:mergedGuilds,
     lastSeen:mergedSeen,
     bosses:(()=>{
-      const merged=mergeById(a.bosses,b.bosses);
-      const mapByName=new Map();
-      merged.forEach(item=>{if(item&&item.name)mapByName.set(item.name,item);});
+      const localMap=new Map();
+      (a.bosses||[]).forEach(item=>{if(item&&item.name)localMap.set(item.name,item);});
+      const remoteMap=new Map();
+      (b.bosses||[]).forEach(item=>{if(item&&item.name)remoteMap.set(item.name,item);});
+      const allNames=new Set([...DEFAULT_ELANCIA_BOSSES.map(d=>d.name),...localMap.keys(),...remoteMap.keys()]);
+      const mergedMap=new Map();
+      allNames.forEach(name=>{
+        if(localMap.has(name)||remoteMap.has(name)){
+          mergedMap.set(name,mergeBossItem(localMap.get(name),remoteMap.get(name)));
+        }
+      });
       const ordered=[];
       DEFAULT_ELANCIA_BOSSES.forEach(def=>{
-        if(mapByName.has(def.name)){
-          ordered.push(mapByName.get(def.name));
-          mapByName.delete(def.name);
+        if(mergedMap.has(def.name)){
+          ordered.push(mergedMap.get(def.name));
+          mergedMap.delete(def.name);
         }else{
           ordered.push(Object.assign({},def,{participants:[]}));
         }
       });
-      mapByName.forEach(extra=>ordered.push(extra));
+      mergedMap.forEach(extra=>ordered.push(extra));
       return ordered;
     })(),
     bossLogs:mergeById(a.bossLogs,b.bossLogs).slice(0,150),
@@ -960,7 +998,11 @@ async function endBoss(id){
   const joinedSummary=joinedList.length?joinedList.join(', '):'체크된 참여자 없음';
   const now=Date.now();
   const formattedTime=formatFullDateTime(now);
-  if(!confirm(`${b.name} 보스를 종료 처리할까요?\n\n• 종료 시각: ${formattedTime}\n• 참여자 (${joinedList.length}명): ${joinedSummary}\n• 쿨타임: ${Math.round(b.cooldown/3600000*10)/10}시간`))return;
+  if(!confirm(`${b.name} 보스를 종료 처리할까요?
+
+• 종료 시각: ${formattedTime}
+• 참여자 (${joinedList.length}명): ${joinedSummary}
+• 쿨타임: ${Math.round(b.cooldown/3600000*10)/10}시간`))return;
   b.last=now;
   b.endedBy=nick;
   b.lastParticipants=joinedList;
@@ -975,7 +1017,6 @@ async function endBoss(id){
     participants:joinedList
   });
   st.bossLogs=st.bossLogs.slice(0,150);
-  // 종료 후 다음 회차를 위해 참여자 체크 목록 자동 비우기
   b.participants=[];
   toast(`⏱ ${b.name} 종료 기록 저장 완료!`);
   await writeState();
@@ -986,19 +1027,24 @@ function delBossLog(id){
   writeState();
   toast('처치 기록이 삭제되었습니다');
 }
-function toggleMyBossJoin(id){
-  if(!nick)return toast('로그인 후 참여를 선택할 수 있습니다');
-  let b=(st.bosses||[]).find(x=>x.id===id);
-  if(!b)return;
-  b.participants=b.participants||[];
-  if(b.participants.includes(nick)){
-    b.participants=b.participants.filter(x=>x!==nick);
-    toast(b.name+' 참여 해제됨');
+async function toggleMyBossJoin(id,bossName){
+  const me=String(nick||document.getElementById('nick')?.value||'').trim();
+  if(!me)return toast('로그인 후 참여를 선택할 수 있습니다');
+  nick=me;
+  ensureDefaultBosses();
+  let b=(st.bosses||[]).find(x=>String(x.id)===String(id))||(bossName?(st.bosses||[]).find(x=>String(x.name||'').trim()===String(bossName).trim()):null);
+  if(!b)return toast('보스 정보를 찾을 수 없습니다');
+  b.participants=Array.isArray(b.participants)?[...new Set(b.participants.map(x=>String(x||'').trim()).filter(Boolean))]:[];
+  const alreadyJoined=b.participants.includes(me);
+  if(alreadyJoined){
+    b.participants=b.participants.filter(x=>x!==me);
+    toast(b.name+' 참여 해제됨 ('+me+')');
   }else{
-    b.participants.push(nick);
-    toast('✅ '+b.name+' 참여 체크됨 ('+nick+')');
+    b.participants.push(me);
+    toast('✅ '+b.name+' 참여 체크됨 ('+me+')');
   }
-  writeState();
+  saveLocal();
+  await pushStateToServer();
 }
 function deleteBoss(id){
   if(!canAdmin())return;
@@ -1018,7 +1064,8 @@ function timeleft(b){
 }
 function bossHTML(b){
   const hours=Math.round((b.cooldown/3600000)*10)/10;
-  const joined=(b.participants||[]).includes(nick);
+  const pList=Array.isArray(b.participants)?b.participants:[];
+  const joined=!!nick&&pList.includes(nick);
   const isDefault=DEFAULT_ELANCIA_BOSSES.some(d=>d.name===b.name);
   const lastEndedText=b.last?formatFullDateTime(b.last):'';
   const lastJoinedList=Array.isArray(b.lastParticipants)?b.lastParticipants:[];
@@ -1032,17 +1079,17 @@ function bossHTML(b){
         <span class="pill">쿨타임 ${hours}시간</span>
       </div>
       <div class="boss-actions">
-        <button class="${joined?'green':'secondary'}" onclick="toggleMyBossJoin(${b.id})">${joined?'☑ 참여 완료':'□ 참여 체크'}</button>
-        <button class="red" onclick="endBoss(${b.id})">🏁 종료</button>
-        ${(canAdmin()&&!isDefault)?`<button class="secondary" onclick="deleteBoss(${b.id})">삭제</button>`:''}
+        <button type="button" class="${joined?'green':'secondary'}" onclick="toggleMyBossJoin(${b.id},'${escAttr(b.name)}')">${joined?'☑ 참여 완료':'□ 참여 체크'}</button>
+        <button type="button" class="red" onclick="endBoss(${b.id})">🏁 종료</button>
+        ${(canAdmin()&&!isDefault)?`<button type="button" class="secondary" onclick="deleteBoss(${b.id})">삭제</button>`:''}
       </div>
     </div>
     <div class="timer" id="tm${b.id}">${timeleft(b)}</div>
     <p class="muted" style="margin:4px 0">${spawnInfo}</p>
     ${b.last?`<div class="muted" style="margin:4px 0">🏁 직전 처치 참여자 (${lastJoinedList.length}명): ${lastJoinedList.length?lastJoinedList.map(esc).join(', '):'없음'}</div>`:''}
     <div class="boss-box">
-      <div class="muted" style="margin-bottom:6px">👥 <b>현재 참여 체크 인원</b> (${b.participants?.length||0}명 · 본인 버튼으로 선택)</div>
-      <div class="list">${(b.participants||[]).map(x=>`<span class="${x===nick?'online-chip':'chip'}">${x===nick?'★ ':''}${esc(x)}</span>`).join('')||'<span class="muted">아직 참여 체크한 길드원이 없습니다</span>'}</div>
+      <div class="muted" style="margin-bottom:6px">👥 <b>현재 참여 체크 인원</b> (${pList.length}명 · 본인 버튼으로 선택)</div>
+      <div class="list">${pList.map(x=>`<span class="${x===nick?'online-chip':'chip'}">${x===nick?'★ ':''}${esc(x)}</span>`).join('')||'<span class="muted">아직 참여 체크한 길드원이 없습니다</span>'}</div>
     </div>
   </div>`;
 }
@@ -1528,7 +1575,9 @@ function render(){
   document.getElementById('bosses').innerHTML=st.bosses.map(bossHTML).join('')||'<p class="muted">보스 등록 없음</p>';
   document.getElementById('homeBosses').innerHTML=st.bosses.map(b=>{
     const hours=Math.round((b.cooldown/3600000)*10)/10;
-    return `<div class="item"><div class="boss-head"><div class="boss-title-wrap"><b>👹 ${esc(b.name)}</b> <span class="pill">${hours}시간</span></div><span class="pill">참여 ${b.participants?.length||0}명</span></div><div class="timer" id="htm${b.id}">${timeleft(b)}</div></div>`;
+    const pArr=Array.isArray(b.participants)?b.participants:[];
+    const joined=!!nick&&pArr.includes(nick);
+    return `<div class="item"><div class="boss-head"><div class="boss-title-wrap"><b>👹 ${esc(b.name)}</b> <span class="pill">${hours}시간</span></div><div class="boss-actions"><span class="pill">참여 ${pArr.length}명</span><button type="button" class="${joined?'green':'secondary'}" style="padding:5px 9px;font-size:11px" onclick="toggleMyBossJoin(${b.id},'${escAttr(b.name)}')">${joined?'☑ 참여중':'□ 참여'}</button></div></div><div class="timer" id="htm${b.id}">${timeleft(b)}</div>${pArr.length?`<div class="muted" style="margin-top:4px">👥 참여자: ${pArr.map(esc).join(', ')}</div>`:''}</div>`;
   }).join('')||'<p class="muted">보스 미등록</p>';
 
   const logs=st.bossLogs||[];

@@ -2,7 +2,7 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><meta name="theme-color" content="#101827"><title>폭군 길드 실시간</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0b1120;color:#f3f5fb;font-family:system-ui,sans-serif}.wrap{max-width:780px;margin:auto;padding:12px 12px 95px}.panel{background:#151f33;border:1px solid #2a3a57;border-radius:15px;padding:14px;margin:11px 0}.brand{display:flex;align-items:center;gap:12px;padding:10px 3px}.logo{width:45px;height:45px;border-radius:13px;display:grid;place-items:center;background:#352b43;border:1px solid #d6ad51;font-size:24px}.brand h1{font-size:20px;margin:0}.brand-sub{font-size:13px;font-weight:700;color:#cbd5e1;margin-top:2px}.gold{color:#f5cc6a}.muted{color:#9cabc4;font-size:12px}.pill{background:#293956;border-radius:99px;padding:4px 8px;font-size:11px}.online-pill{background:#123d2f;color:#8ddfbd;border:1px solid #276e56;border-radius:99px;padding:4px 8px;font-size:11px}.tabs{position:sticky;top:0;z-index:5;background:#0b1120;padding:7px 0;display:grid;grid-template-columns:repeat(6,1fr);gap:4px}.tabs button{font-size:12px;padding:9px 2px}.page{display:none}.page.on{display:block}button{border:0;border-radius:10px;background:#e7bc58;color:#231b0a;padding:10px 12px;font-weight:800;margin:3px;cursor:pointer}button.secondary{background:#273650;color:#e6edf8;border:1px solid #3b4c69}button.red{background:#60283b;color:#ffdae2}button.green{background:#185240;color:#c7ffed}button.active{outline:2px solid #fff}input,textarea,select{background:#0d1728;border:1px solid #354765;border-radius:10px;color:#fff;padding:11px;width:100%;margin:5px 0;font-size:15px}textarea{min-height:85px}.row{display:flex;gap:6px;align-items:center}.row>*{flex:1}.row button{flex:0 0 auto}.item{background:#101a2b;border:1px solid #2c3c58;border-radius:12px;padding:12px;margin:8px 0}.member-item{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.member-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;flex:1 1 240px}.member-nick{font-weight:700;white-space:nowrap}.member-meta{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}.member-actions{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;margin-left:auto}.list{display:flex;gap:5px;flex-wrap:wrap}.chip{border-radius:99px;background:#283954;padding:6px 9px;font-size:12px}.online-chip{border-radius:99px;background:#13382c;border:1px solid #2a6f58;color:#b8f3da;padding:6px 9px;font-size:12px}.timer{font-size:21px;color:#f3ca6c;font-weight:900;margin:8px 0}.notice{padding:10px;background:#2c293b;border-left:3px solid #e9c15d;border-radius:7px;margin:8px 0}.result{font-size:24px;text-align:center;font-weight:900;color:#ffd66e;padding:20px}.hide{display:none!important}.status{font-size:11px;color:#8ddfbd}.toast{position:fixed;bottom:85px;left:50%;transform:translateX(-50%);background:#30425e;border:1px solid #60738f;padding:12px;border-radius:12px;z-index:20;white-space:nowrap}.subtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}.subtabs button{font-size:13px;padding:10px 4px}.subpage{display:none}.subpage.on{display:block}.badge-req{background:#3d2f52;color:#e2c6ff;border:1px solid #72559e;border-radius:6px;padding:2px 6px;font-size:11px;margin-left:4px}.badge-done{background:#185240;color:#c7ffed;border-radius:6px;padding:2px 6px;font-size:11px;margin-left:4px}.chat-box{max-height:380px;overflow-y:auto;padding:12px 14px;background:#0d1728;border:1px solid #2a3a57;border-radius:12px;margin:8px 0}.chat-line{padding:7px 0;border-bottom:1px solid rgba(156,171,196,.12)}.chat-line:last-child{border-bottom:0}.chat-meta{font-size:12px;color:#9cabc4;margin-bottom:2px}.chat-meta .chat-time{margin-left:8px;font-size:11px;color:#7d8ca6}.chat-title-red{color:#ff5c6c;font-weight:700}.chat-text{font-size:16px;line-height:1.45;color:#f3f5fb;white-space:pre-wrap;word-break:break-word}.bottom{color:#687894;text-align:center;font-size:11px;padding:20px}
+*{box-sizing:border-box}body{margin:0;background:#0b1120;color:#f3f5fb;font-family:system-ui,sans-serif}.wrap{max-width:780px;margin:auto;padding:12px 12px 95px}.panel{background:#151f33;border:1px solid #2a3a57;border-radius:15px;padding:14px;margin:11px 0}.brand{display:flex;align-items:center;gap:12px;padding:10px 3px}.logo{width:45px;height:45px;border-radius:13px;display:grid;place-items:center;background:#352b43;border:1px solid #d6ad51;font-size:24px}.brand h1{font-size:20px;margin:0}.brand-sub{font-size:13px;font-weight:700;color:#cbd5e1;margin-top:2px}.gold{color:#f5cc6a}.muted{color:#9cabc4;font-size:12px}.pill{background:#293956;border-radius:99px;padding:4px 8px;font-size:11px}.online-pill{background:#123d2f;color:#8ddfbd;border:1px solid #276e56;border-radius:99px;padding:4px 8px;font-size:11px}.tabs{position:sticky;top:0;z-index:5;background:#0b1120;padding:7px 0;display:grid;grid-template-columns:repeat(6,1fr);gap:4px}.tabs button{font-size:12px;padding:9px 2px}.page{display:none}.page.on{display:block}button{border:0;border-radius:10px;background:#e7bc58;color:#231b0a;padding:10px 12px;font-weight:800;margin:3px;cursor:pointer}button.secondary{background:#273650;color:#e6edf8;border:1px solid #3b4c69}button.red{background:#60283b;color:#ffdae2}button.green{background:#185240;color:#c7ffed}button.active{outline:2px solid #fff}input,textarea,select{background:#0d1728;border:1px solid #354765;border-radius:10px;color:#fff;padding:11px;width:100%;margin:5px 0;font-size:15px}textarea{min-height:85px}.row{display:flex;gap:6px;align-items:center}.row>*{flex:1}.row button{flex:0 0 auto}.item{background:#101a2b;border:1px solid #2c3c58;border-radius:12px;padding:12px;margin:8px 0}.member-item{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.member-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;flex:1 1 240px}.member-nick{font-weight:700;white-space:nowrap}.member-meta{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}.member-actions{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;margin-left:auto}.list{display:flex;gap:5px;flex-wrap:wrap}.chip{border-radius:99px;background:#283954;padding:6px 9px;font-size:12px}.online-chip{border-radius:99px;background:#13382c;border:1px solid #2a6f58;color:#b8f3da;padding:6px 9px;font-size:12px}.timer{font-size:21px;color:#f3ca6c;font-weight:900;margin:8px 0}.notice{padding:10px;background:#2c293b;border-left:3px solid #e9c15d;border-radius:7px;margin:8px 0}.result{font-size:24px;text-align:center;font-weight:900;color:#ffd66e;padding:20px}.hide{display:none!important}.status{font-size:11px;color:#8ddfbd}.toast{position:fixed;bottom:85px;left:50%;transform:translateX(-50%);background:#30425e;border:1px solid #60738f;padding:12px;border-radius:12px;z-index:20;white-space:nowrap}.subtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}.subtabs button{font-size:13px;padding:10px 4px}.subpage{display:none}.subpage.on{display:block}.badge-req{background:#3d2f52;color:#e2c6ff;border:1px solid #72559e;border-radius:6px;padding:2px 6px;font-size:11px;margin-left:4px}.badge-done{background:#185240;color:#c7ffed;border-radius:6px;padding:2px 6px;font-size:11px;margin-left:4px}.chat-box{max-height:380px;overflow-y:auto;padding:12px 14px;background:#0d1728;border:1px solid #2a3a57;border-radius:12px;margin:8px 0}.chat-line{padding:7px 0;border-bottom:1px solid rgba(156,171,196,.12)}.chat-line:last-child{border-bottom:0}.chat-meta{font-size:12px;color:#9cabc4;margin-bottom:2px}.chat-meta .chat-time{margin-left:8px;font-size:11px;color:#7d8ca6}.chat-title-red{color:#ff5c6c;font-weight:700}.chat-text{font-size:16px;line-height:1.45;color:#f3f5fb;white-space:pre-wrap;word-break:break-word}.wheel-wrap{position:relative;width:290px;height:290px;margin:16px auto;display:grid;place-items:center}.wheel-pointer{position:absolute;top:-10px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:13px solid transparent;border-right:13px solid transparent;border-top:24px solid #ffd66e;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6));z-index:3}.wheel-canvas{width:280px;height:280px;border-radius:50%;border:5px solid #e7bc58;box-shadow:0 8px 24px rgba(0,0,0,.45);transition:transform 4.2s cubic-bezier(.12,.82,.18,1)}.wheel-center{position:absolute;width:44px;height:44px;border-radius:50%;background:#151f33;border:3px solid #ffd66e;display:grid;place-items:center;font-size:16px;font-weight:900;color:#ffd66e;z-index:2;box-shadow:0 2px 8px rgba(0,0,0,.5)}.ladderCanvas{width:100%;max-width:680px;height:auto;display:block;margin:10px auto;background:#0d1728;border:1px solid #2a3a57;border-radius:12px}.bottom{color:#687894;text-align:center;font-size:11px;padding:20px}
 </style></head><body>
 <div id="login" class="wrap" style="max-width:480px;margin:6vh auto">
 <div class="panel"><div class="brand"><div class="logo">⚔️</div><div><h1>폭군 길드</h1><div class="muted">ELANCIA MOBILE · LIVE GUILD</div></div></div>
@@ -837,11 +837,272 @@ async function setAdmin(n,enable){
 
 function addLootPerson(){let n=lootAdd.value.trim();if(n&&!lootSet.includes(n))lootSet.push(n);lootAdd.value='';render()}
 function lootToggle(n){lootSet.includes(n)?lootSet=lootSet.filter(x=>x!==n):lootSet.push(n);render()}
-function saveDraw(item,w,mode){st.history.unshift({id:Date.now(),item,winner:w,mode,time:Date.now(),people:[...lootSet]});writeState();drawArea.innerHTML=`<div class="item"><h3>${esc(item)}</h3><div class="result">🏆 ${esc(w)} 당첨!</div><p>방식: ${mode} · 참가: ${lootSet.map(esc).join(', ')}</p></div>`;lootSet=[];render()}
-function spin(){if(spinBusy)return;let p=[...lootSet],item=lootItem.value.trim()||'아이템';if(p.length<2)return toast('2명 이상 참가자를 선택');spinBusy=true;let winner=p[Math.floor(Math.random()*p.length)];drawArea.innerHTML=`<div class="wheel" id="wheel"><span>🎡 추첨 중</span></div><div class="result">두근두근…</div>`;setTimeout(()=>{document.getElementById('wheel').style.transform=`rotate(${1440+Math.random()*720}deg)`;setTimeout(()=>{spinBusy=false;saveDraw(item,winner,'룰렛')},4200)},30)}
-function startLadder(){let p=[...lootSet],item=lootItem.value.trim()||'아이템';if(p.length<2)return toast('2명 이상 참가자를 선택');if(ladderBusy)return;ladderBusy=true;let winner=p[Math.floor(Math.random()*p.length)];drawArea.innerHTML=`<canvas id="ladderCanvas" class="ladderCanvas" width="700" height="420"></canvas><button onclick="animateLadder('${escAttr(winner)}','${escAttr(item)}')">사다리 타기 시작</button>`;drawLadder(p)}
-function drawLadder(p){let c=document.getElementById('ladderCanvas');if(!c)return;let ctx=c.getContext('2d'),w=c.width,h=c.height,n=p.length,xs=p.map((_,i)=>50+i*(w-100)/(n-1));ctx.clearRect(0,0,w,h);ctx.strokeStyle='#9bb5db';ctx.lineWidth=4;xs.forEach(x=>{ctx.beginPath();ctx.moveTo(x,55);ctx.lineTo(x,h-55);ctx.stroke()});for(let y=90;y<h-90;y+=35)for(let i=0;i<n-1;i++)if(Math.random()>.48){ctx.beginPath();ctx.moveTo(xs[i],y);ctx.lineTo(xs[i+1],y);ctx.stroke()}ctx.fillStyle='#f5cc6a';ctx.font='16px sans-serif';p.forEach((x,i)=>{ctx.fillText(x,xs[i]-25,35);ctx.fillText('?',xs[i]-5,h-20)})}
-function animateLadder(w,item){ladderBusy=false;saveDraw(item,w,'사다리')}
+let ladderState=null;
+function saveDraw(item,w,mode,keepVisual){
+  const participants=[...lootSet];
+  st.history.unshift({id:Date.now(),item,winner:w,mode,time:Date.now(),people:participants});
+  writeState();
+  const resHtml=`<div class="item"><h3>${esc(item)}</h3><div class="result">🏆 ${esc(w)} 당첨!</div><p>방식: ${mode} · 참가: ${participants.map(esc).join(', ')}</p></div>`;
+  if(keepVisual){
+    const box=document.getElementById('drawResultBox');
+    if(box)box.innerHTML=resHtml;
+  }else{
+    drawArea.innerHTML=resHtml;
+  }
+  lootSet=[];
+  render();
+}
+
+function drawWheelCanvas(p){
+  const c=document.getElementById('wheelCanvas');
+  if(!c)return;
+  const ctx=c.getContext('2d');
+  const cx=c.width/2,cy=c.height/2,r=cx-4;
+  const n=p.length;
+  const arc=(Math.PI*2)/n;
+  const palette=['#26406b','#3b2f5c','#1e5347','#5c3828','#2c4c7a','#4a2d52','#235c56','#594324'];
+  ctx.clearRect(0,0,c.width,c.height);
+  for(let i=0;i<n;i++){
+    const start=i*arc-Math.PI/2;
+    const end=start+arc;
+    ctx.beginPath();
+    ctx.moveTo(cx,cy);
+    ctx.arc(cx,cy,r,start,end);
+    ctx.closePath();
+    ctx.fillStyle=palette[i%palette.length];
+    ctx.fill();
+    ctx.lineWidth=2;
+    ctx.strokeStyle='#e7bc58';
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(cx,cy);
+    ctx.rotate(start+arc/2);
+    ctx.textAlign='right';
+    ctx.fillStyle='#f8fafc';
+    ctx.font='bold '+(n>10?12:(n>6?14:16))+'px sans-serif';
+    const label=p[i].length>8?p[i].slice(0,7)+'…':p[i];
+    ctx.fillText(label,r-18,5);
+    ctx.restore();
+  }
+}
+
+function spin(){
+  if(spinBusy||ladderBusy)return;
+  let p=[...lootSet],item=lootItem.value.trim()||'아이템';
+  if(p.length<2)return toast('2명 이상 참가자를 선택');
+  spinBusy=true;
+  let winIdx=Math.floor(Math.random()*p.length);
+  let winner=p[winIdx];
+  const segDeg=360/p.length;
+  // Pointer is at top (0 deg). Segment winIdx spans [winIdx*segDeg, (winIdx+1)*segDeg] clockwise from top.
+  const centerDeg=winIdx*segDeg+segDeg/2;
+  const jitter=(Math.random()-0.5)*segDeg*0.55;
+  const targetMod=(360-(centerDeg+jitter)%360+360)%360;
+  const finalDeg=360*6+targetMod;
+
+  drawArea.innerHTML=`<div class="wheel-wrap"><div class="wheel-pointer"></div><canvas id="wheelCanvas" class="wheel-canvas" width="320" height="320"></canvas><div class="wheel-center">🎡</div></div><div id="drawResultBox"><div class="result" style="font-size:18px">회전판 추첨 중…</div></div>`;
+  drawWheelCanvas(p);
+  requestAnimationFrame(()=>{
+    requestAnimationFrame(()=>{
+      const wc=document.getElementById('wheelCanvas');
+      if(wc)wc.style.transform=`rotate(${finalDeg}deg)`;
+    });
+  });
+  setTimeout(()=>{
+    spinBusy=false;
+    saveDraw(item,winner,'룰렛',true);
+  },4350);
+}
+
+function buildLadderData(p){
+  const n=p.length;
+  const rows=9;
+  const rungs=[]; // each row has array of left-col indices where horizontal bridge exists
+  for(let r=0;r<rows;r++){
+    const rowBridges=[];
+    for(let c=0;c<n-1;c++){
+      if(!rowBridges.includes(c-1)&&Math.random()>0.46){
+        rowBridges.push(c);
+      }
+    }
+    rungs.push(rowBridges);
+  }
+  const winCol=Math.floor(Math.random()*n);
+  // Trace backwards from bottom winCol to find which top participant lands on winCol
+  let curCol=winCol;
+  for(let r=rows-1;r>=0;r--){
+    if(rungs[r].includes(curCol))curCol=curCol+1;
+    else if(rungs[r].includes(curCol-1))curCol=curCol-1;
+  }
+  const winStartCol=curCol;
+  const winner=p[winStartCol];
+  return {p,n,rows,rungs,winCol,winStartCol,winner};
+}
+
+function renderLadderFrame(data,activePath,progressPoint,reveal){
+  const c=document.getElementById('ladderCanvas');
+  if(!c)return;
+  const ctx=c.getContext('2d');
+  const w=c.width,h=c.height;
+  const {p,n,rows,rungs,winCol}=data;
+  const padX=Math.max(46,Math.min(80,w/(n+1)));
+  const topY=58,botY=h-58;
+  const stepY=(botY-topY)/(rows+1);
+  const xs=p.map((_,i)=>padX+i*(w-padX*2)/(n-1));
+
+  ctx.clearRect(0,0,w,h);
+  // Base vertical lines
+  ctx.strokeStyle='#4a6085';
+  ctx.lineWidth=4;
+  ctx.lineCap='round';
+  xs.forEach(x=>{
+    ctx.beginPath();
+    ctx.moveTo(x,topY);
+    ctx.lineTo(x,botY);
+    ctx.stroke();
+  });
+  // Horizontal bridges
+  for(let r=0;r<rows;r++){
+    const y=topY+(r+1)*stepY;
+    rungs[r].forEach(col=>{
+      ctx.beginPath();
+      ctx.moveTo(xs[col],y);
+      ctx.lineTo(xs[col+1],y);
+      ctx.stroke();
+    });
+  }
+
+  // Highlighted live path
+  if(activePath&&activePath.length>1){
+    ctx.strokeStyle='#ffd66e';
+    ctx.lineWidth=6;
+    ctx.beginPath();
+    ctx.moveTo(activePath[0].x,activePath[0].y);
+    for(let i=1;i<activePath.length;i++){
+      ctx.lineTo(activePath[i].x,activePath[i].y);
+    }
+    ctx.stroke();
+  }
+
+  // Moving runner marker
+  if(progressPoint){
+    ctx.beginPath();
+    ctx.arc(progressPoint.x,progressPoint.y,9,0,Math.PI*2);
+    ctx.fillStyle='#ff5c6c';
+    ctx.fill();
+    ctx.lineWidth=3;
+    ctx.strokeStyle='#fff';
+    ctx.stroke();
+  }
+
+  // Top names & bottom results
+  ctx.textAlign='center';
+  ctx.font='bold '+(n>8?12:14)+'px sans-serif';
+  p.forEach((name,i)=>{
+    const isStartWin=(reveal&&i===data.winStartCol);
+    ctx.fillStyle=isStartWin?'#ffd66e':'#e6edf8';
+    const shortName=name.length>7?name.slice(0,6)+'…':name;
+    ctx.fillText(shortName,xs[i],34);
+
+    if(i===winCol){
+      ctx.fillStyle=reveal?'#ffd66e':'#8ddfbd';
+      ctx.fillText(reveal?'🏆 당첨':'🎁 당첨',xs[i],h-22);
+    }else{
+      ctx.fillStyle='#7d8ca6';
+      ctx.fillText('꽝',xs[i],h-22);
+    }
+  });
+}
+
+function buildWaypoints(data){
+  const c=document.getElementById('ladderCanvas');
+  const w=c?c.width:700,h=c?c.height:420;
+  const {n,rows,rungs,winStartCol}=data;
+  const padX=Math.max(46,Math.min(80,w/(n+1)));
+  const topY=58,botY=h-58;
+  const stepY=(botY-topY)/(rows+1);
+  const xs=Array.from({length:n},(_,i)=>padX+i*(w-padX*2)/(n-1));
+
+  let col=winStartCol;
+  const pts=[{x:xs[col],y:topY}];
+  for(let r=0;r<rows;r++){
+    const y=topY+(r+1)*stepY;
+    pts.push({x:xs[col],y});
+    if(rungs[r].includes(col)){
+      col=col+1;
+      pts.push({x:xs[col],y});
+    }else if(rungs[r].includes(col-1)){
+      col=col-1;
+      pts.push({x:xs[col],y});
+    }
+  }
+  pts.push({x:xs[col],y:botY});
+  return pts;
+}
+
+function startLadder(){
+  let p=[...lootSet],item=lootItem.value.trim()||'아이템';
+  if(p.length<2)return toast('2명 이상 참가자를 선택');
+  if(ladderBusy||spinBusy)return;
+  ladderState=buildLadderData(p);
+  drawArea.innerHTML=`<canvas id="ladderCanvas" class="ladderCanvas" width="700" height="420"></canvas><div id="drawResultBox"><button id="ladderRunBtn" onclick="animateLadder('${escAttr(item)}')">🪜 사다리 타기 시작</button></div>`;
+  renderLadderFrame(ladderState,null,null,false);
+}
+
+function animateLadder(item){
+  if(!ladderState||ladderBusy)return;
+  ladderBusy=true;
+  const btn=document.getElementById('ladderRunBtn');
+  if(btn)btn.disabled=true;
+
+  const pts=buildWaypoints(ladderState);
+  const segLens=[];
+  let totalLen=0;
+  for(let i=0;i<pts.length-1;i++){
+    const d=Math.hypot(pts[i+1].x-pts[i].x,pts[i+1].y-pts[i].y);
+    segLens.push(d);
+    totalLen+=d;
+  }
+  const duration=2800;
+  const startTime=performance.now();
+
+  function step(now){
+    const elapsed=now-startTime;
+    const t=Math.min(1,elapsed/duration);
+    const targetDist=totalLen*t;
+
+    let acc=0;
+    const traced=[pts[0]];
+    let curPt=pts[0];
+    for(let i=0;i<segLens.length;i++){
+      const len=segLens[i];
+      if(acc+len<=targetDist){
+        traced.push(pts[i+1]);
+        curPt=pts[i+1];
+        acc+=len;
+      }else{
+        const ratio=len>0?(targetDist-acc)/len:0;
+        curPt={
+          x:pts[i].x+(pts[i+1].x-pts[i].x)*ratio,
+          y:pts[i].y+(pts[i+1].y-pts[i].y)*ratio
+        };
+        traced.push(curPt);
+        break;
+      }
+    }
+
+    renderLadderFrame(ladderState,traced,curPt,t>=1);
+    if(t<1){
+      requestAnimationFrame(step);
+    }else{
+      ladderBusy=false;
+      saveDraw(item,ladderState.winner,'사다리',true);
+      ladderState=null;
+    }
+  }
+  requestAnimationFrame(step);
+}
 function raidToggle(n){raidSet.includes(n)?raidSet=raidSet.filter(x=>x!==n):raidSet.push(n);render()}
 
 function render(){

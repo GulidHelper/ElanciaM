@@ -1042,54 +1042,111 @@ async function verifyRoleOnLogin(roleType,pw,uPw){
   return true;
 }
 
+function withTimeout(promise, ms, fallbackVal){
+  return Promise.race([
+    Promise.resolve(promise).catch(()=>fallbackVal),
+    new Promise(resolve=>setTimeout(()=>resolve(fallbackVal), ms))
+  ]);
+}
+
 async function enter(){
   if(entering)return;
-  selectedGuild=document.getElementById('guildChoice').value;
-  guildKey='공통';
-  nick=document.getElementById('nick').value.trim();
-  const roleType=document.getElementById('loginRoleType').value;
-  const pw=document.getElementById('loginPw').value;
-  const uPw=roleType==='member'?document.getElementById('userPw').value:'';
-  if(!nick)return toast('닉네임을 입력하세요');
-  if(!ensureSupabaseClient())initSupabase();
-  await fetchClientIp();
-  if(db){await pullAndMergeServerState()}
-  const ipBanEnter=getBannedIpInfo(myClientIp);
-  if(ipBanEnter){
-    const reasonText=ipBanEnter.reason?` (사유: ${ipBanEnter.reason})`:'';
-    return toast(`🚫 차단(벤)된 IP(${normalizeIp(myClientIp)})입니다. 접속이 제한됩니다.`+reasonText);
+  const selectedGuildVal=document.getElementById('guildChoice')?.value||'폭군';
+  const nickVal=String(document.getElementById('nick')?.value||'').trim();
+  const roleTypeVal=document.getElementById('loginRoleType')?.value||'member';
+  const pwVal=document.getElementById('loginPw')?.value||'';
+  const uPwVal=roleTypeVal==='member'?(document.getElementById('userPw')?.value||''):'';
+
+  if(!nickVal){
+    toast('닉네임을 입력하세요');
+    return;
   }
+
   entering=true;
   const btn=document.getElementById('enterBtn');
   if(btn)btn.disabled=true;
+
   try{
-    if(!ensureSupabaseClient())initSupabase();
+    selectedGuild=selectedGuildVal;
+    guildKey='공통';
+    nick=nickVal;
+
+    if(!ensureSupabaseClient()){
+      try{initSupabase();}catch(_){}
+    }
+
+    // Best-effort IP & server state pull with strict timeouts so login never hangs
+    try{
+      await withTimeout(fetchClientIp(), 1200, myClientIp||'');
+    }catch(_){}
+
     if(db){
       try{
-        let {data,error}=await db.rpc('guild_join_nickname',{p_guild_key:selectedGuild,p_nickname:nick});
-        if(!error&&data){st=mergeGuildState(st,data)}
+        await withTimeout(pullAndMergeServerState(), 1800, null);
       }catch(_){}
-      await pullAndMergeServerState();
     }
-    const ok=await verifyRoleOnLogin(roleType,pw,uPw);
-    if(!ok)return;
+
+    const ipBanEnter=getBannedIpInfo(myClientIp);
+    if(ipBanEnter){
+      const reasonText=ipBanEnter.reason?` (사유: ${ipBanEnter.reason})`:'';
+      nick='';
+      toast(`🚫 차단(벤)된 IP(${normalizeIp(myClientIp)})입니다. 접속이 제한됩니다.`+reasonText);
+      return;
+    }
+
+    if(db){
+      try{
+        const rpcRes=await withTimeout(
+          db.rpc('guild_join_nickname',{p_guild_key:selectedGuild,p_nickname:nick}),
+          1500,
+          null
+        );
+        if(rpcRes&&!rpcRes.error&&rpcRes.data){
+          st=mergeGuildState(st,rpcRes.data);
+        }
+      }catch(_){}
+    }
+
+    const ok=await verifyRoleOnLogin(roleTypeVal,pwVal,uPwVal);
+    if(!ok){
+      nick='';
+      return;
+    }
+
     ensureMemberRegistered(nick,selectedGuild);
-    saveLocal();
-    await pushStateToServer();
-    if(db)await startRealtime();
-    startHeartbeat();
-    document.getElementById('guildTitle').textContent='폭군통합길드';
-    document.getElementById('guildAffiliation').textContent='소속 : '+selectedGuild;
-    document.getElementById('login').classList.add('hide');
-    document.getElementById('app').classList.remove('hide');
-    document.getElementById('myNick').textContent=nick+' · '+selectedGuild;
-    saveSession();
-    render();
     st.ownerPw=FIXED_OWNER_PW;
+    saveLocal();
+    saveSession();
+
+    const loginEl=document.getElementById('login');
+    const appEl=document.getElementById('app');
+    const gTitleEl=document.getElementById('guildTitle');
+    const gAffEl=document.getElementById('guildAffiliation');
+    const myNickEl=document.getElementById('myNick');
+
+    if(gTitleEl)gTitleEl.textContent='폭군통합길드';
+    if(gAffEl)gAffEl.textContent='소속 : '+selectedGuild;
+    if(myNickEl)myNickEl.textContent=nick+' · '+selectedGuild;
+    if(loginEl)loginEl.classList.add('hide');
+    if(appEl)appEl.classList.remove('hide');
+
+    render();
+    applyConnectionStatusToDom();
+
+    // Background sync & realtime startup so slow network never blocks login screen transition
+    if(db){
+      withTimeout(pushStateToServer(), 2000, null).catch(()=>{});
+      withTimeout(startRealtime(), 2000, null).catch(()=>{});
+    }
+    try{startHeartbeat();}catch(_){}
+
     if(role==='owner')toast('👑 고유관리자로 로그인되었습니다');
     else if(role==='operator')toast('🛡 운영자로 로그인되었습니다');
-    else if(uPw)toast('✅ '+nick+' 님의 새 비밀번호가 설정되고 입장했습니다');
+    else if(uPwVal)toast('✅ '+nick+' 님의 새 비밀번호가 설정되고 입장했습니다');
     else toast('✅ '+nick+' 님이 길드원으로 등록·입장했습니다');
+  }catch(err){
+    console.error(err);
+    toast('입장 처리 중 문제가 발생했습니다. 다시 시도해 주세요.');
   }finally{
     entering=false;
     if(btn)btn.disabled=false;

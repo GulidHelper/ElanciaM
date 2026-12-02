@@ -315,7 +315,7 @@ function blankState(){return {members:[],bannedIps:{},memberIps:{},removedMember
 function configured(){return typeof window.supabase!=='undefined'&&SUPABASE_URL.startsWith('https://')&&SUPABASE_ANON_KEY.length>20}
 function toast(m){let e=document.createElement('div');e.className='toast';e.textContent=String(m);document.body.append(e);setTimeout(()=>e.remove(),2600)}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function escAttr(s){return String(s).replace(/\/g,'\\').replace(/'/g,"\'")}
+function escAttr(s){return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'")}
 function toggleLoginPw(){
   const t=document.getElementById('loginRoleType').value;
   const box=document.getElementById('loginPwBox');
@@ -386,13 +386,11 @@ function mergeBossItem(localBoss, remoteBoss){
   const localP=Array.isArray(localBoss.participants)?localBoss.participants:[];
   const remoteP=Array.isArray(remoteBoss.participants)?remoteBoss.participants:[];
   let mergedP;
-  // If remote has a newer boss kill timestamp than local, trust remote participants (which were reset on kill)
   if(remoteLast>localLast){
     mergedP=[...new Set(remoteP)];
   }else if(localLast>remoteLast){
     mergedP=[...new Set(localP)];
   }else{
-    // Same round: union other members' participation, while preserving current user's own toggle choice
     const union=new Set([...remoteP,...localP]);
     if(nick){
       if(localP.includes(nick))union.add(nick);
@@ -1018,11 +1016,7 @@ async function endBoss(id){
   const joinedSummary=joinedList.length?joinedList.join(', '):'체크된 참여자 없음';
   const now=Date.now();
   const formattedTime=formatFullDateTime(now);
-  if(!confirm(`${b.name} 보스를 종료 처리할까요?
-
-• 종료 시각: ${formattedTime}
-• 참여자 (${joinedList.length}명): ${joinedSummary}
-• 쿨타임: ${Math.round(b.cooldown/3600000*10)/10}시간`))return;
+  if(!confirm(`${b.name} 보스를 종료 처리할까요?\n\n• 종료 시각: ${formattedTime}\n• 참여자 (${joinedList.length}명): ${joinedSummary}\n• 쿨타임: ${Math.round(b.cooldown/3600000*10)/10}시간`))return;
   b.last=now;
   b.endedBy=nick;
   b.lastParticipants=joinedList;

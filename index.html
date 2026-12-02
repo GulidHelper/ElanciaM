@@ -50,8 +50,20 @@
 </section>
 
 <section id="boss" class="page">
-  <div class="panel"><h3>보스 등록 (고유관리자·운영자)</h3><div class="row"><input id="bn" placeholder="보스 이름"><input id="bc" type="number" placeholder="쿨타임 시간"></div><button onclick="addBoss()">등록</button></div>
-  <div id="bosses"></div>
+  <div class="panel">
+    <h3>⏱ 보스 쿨타임 계산기 & 참여 선택</h3>
+    <p class="muted">보스 처치 완료 시 <b>종료</b> 버튼을 누르면 해당 시각부터 쿨타임 카운트다운이 시작됩니다. 참여 선택은 <b>본인 계정만</b> 직접 체크/해제할 수 있습니다.</p>
+    <div id="bosses"></div>
+  </div>
+  <div id="bossAdminPanel" class="panel">
+    <h3>👹 보스 추가 등록 <span class="pill">고유관리자·운영자</span></h3>
+    <div class="row">
+      <input id="bn" placeholder="보스 이름">
+      <input id="bc" type="number" step="0.5" placeholder="쿨타임 (시간)">
+    </div>
+    <button onclick="addBoss()">보스 등록</button>
+    <button class="secondary" onclick="restoreDefaultBosses()">기본 7종 보스 복원</button>
+  </div>
 </section>
 
 <section id="notice" class="page">
@@ -142,7 +154,7 @@ const SUPABASE_URL='https://jcdrftljgifzvoezrqia.supabase.co';
 const SUPABASE_ANON_KEY='sb_publishable_0WcX3Sum2DPl3TU-Lh0POg_3t-S2Bxg';
 const FIXED_OWNER_PW='1276084246';
 const RESET_MARKER_KEY='tyr_full_reset_2026_12_02_v2';
-let db=null,st={members:[],bannedIps:{},memberIps:{},removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],chats:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW},nick='',token='',role='member',myClientIp='',lootSet=[],raidSet=[],lastNotice=0,spinBusy=false,ladderBusy=false,guildKey='공통',selectedGuild='폭군',entering=false,presenceChannel=null,heartbeatTimer=null,serverResetDone=false;
+let db=null,st={members:[],bannedIps:{},memberIps:{},removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:cloneDefaultBosses(),notices:[],boards:[],requests:[],chats:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW},nick='',token='',role='member',myClientIp='',lootSet=[],raidSet=[],lastNotice=0,spinBusy=false,ladderBusy=false,guildKey='공통',selectedGuild='폭군',entering=false,presenceChannel=null,heartbeatTimer=null,serverResetDone=false;
 function resetAllDataAndPasswords(){
   st={members:[],guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],history:[],admins:[],adminPws:{},owner:null,ownerPw:FIXED_OWNER_PW};
   role='member';
@@ -171,7 +183,31 @@ function clearSession(){
 const localKeyPrefix='tyr_sync_cache_';
 const ONLINE_WINDOW_MS=90000;
 function cacheKey(){return localKeyPrefix+guildKey}
-function blankState(){return {members:[],bannedIps:{},memberIps:{},removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:[],notices:[],boards:[],requests:[],chats:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW}}
+const DEFAULT_ELANCIA_BOSSES=[
+  {id:1001,name:'유익인대장',cooldown:12*3600000,last:0,endedBy:'',participants:[]},
+  {id:1002,name:'고렘대장',cooldown:6*3600000,last:0,endedBy:'',participants:[]},
+  {id:1003,name:'고블린왕',cooldown:48*3600000,last:0,endedBy:'',participants:[]},
+  {id:1004,name:'고대아이스고렘',cooldown:48*3600000,last:0,endedBy:'',participants:[]},
+  {id:1005,name:'페페대장',cooldown:48*3600000,last:0,endedBy:'',participants:[]},
+  {id:1006,name:'오크대장',cooldown:24*3600000,last:0,endedBy:'',participants:[]},
+  {id:1007,name:'지배자 리모하즈',cooldown:168*3600000,last:0,endedBy:'',participants:[]}
+];
+function cloneDefaultBosses(){
+  return DEFAULT_ELANCIA_BOSSES.map(b=>Object.assign({},b,{participants:[]}));
+}
+function ensureDefaultBosses(){
+  st.bosses=st.bosses||[];
+  const existingNames=new Set(st.bosses.map(b=>String(b.name||'').trim()));
+  let added=false;
+  DEFAULT_ELANCIA_BOSSES.forEach(def=>{
+    if(!existingNames.has(def.name)){
+      st.bosses.push(Object.assign({},def,{participants:[]}));
+      added=true;
+    }
+  });
+  return added;
+}
+function blankState(){return {members:[],bannedIps:{},memberIps:{},removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:cloneDefaultBosses(),notices:[],boards:[],requests:[],chats:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW}}
 function configured(){return typeof window.supabase!=='undefined'&&SUPABASE_URL.startsWith('https://')&&SUPABASE_ANON_KEY.length>20}
 function toast(m){let e=document.createElement('div');e.className='toast';e.textContent=String(m);document.body.append(e);setTimeout(()=>e.remove(),2600)}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -326,7 +362,22 @@ function mergeGuildState(target, incoming){
     passwordResetAt:mergedPwReset,
     guildMembership:mergedGuilds,
     lastSeen:mergedSeen,
-    bosses:mergeById(a.bosses,b.bosses),
+    bosses:(()=>{
+      const merged=mergeById(a.bosses,b.bosses);
+      const mapByName=new Map();
+      merged.forEach(item=>{if(item&&item.name)mapByName.set(item.name,item);});
+      const ordered=[];
+      DEFAULT_ELANCIA_BOSSES.forEach(def=>{
+        if(mapByName.has(def.name)){
+          ordered.push(mapByName.get(def.name));
+          mapByName.delete(def.name);
+        }else{
+          ordered.push(Object.assign({},def,{participants:[]}));
+        }
+      });
+      mapByName.forEach(extra=>ordered.push(extra));
+      return ordered;
+    })(),
     notices:mergeById(a.notices,b.notices),
     boards:mergeById(a.boards,b.boards),
     requests:mergeById(a.requests,b.requests),
@@ -781,12 +832,97 @@ function showBoard(id,btn){document.querySelectorAll('.subpage').forEach(x=>x.cl
 function roleLabel(){return role==='owner'?'👑 고유관리자':role==='operator'?'🛡 운영자':'👤 일반 길드원'}
 function canAdmin(){return role==='owner'||role==='operator'}
 
-function addBoss(){if(!canAdmin())return toast('고유관리자 또는 운영자 권한이 필요합니다');let n=bn.value.trim(),h=+bc.value;if(!n||h<=0)return toast('보스명과 쿨타임을 입력하세요');st.bosses.push({id:Date.now(),name:n,cooldown:h*3600000,last:0,participants:[]});bn.value='';bc.value='';writeState()}
-function recordKill(id){if(!canAdmin())return toast('고유관리자 또는 운영자 권한이 필요합니다');let b=st.bosses.find(x=>x.id===id);b.last=Date.now();toast(b.name+' 처치 시간 기록');writeState()}
-function bossJoin(id,n){let b=st.bosses.find(x=>x.id===id);b.participants=b.participants||[];b.participants.includes(n)?b.participants=b.participants.filter(x=>x!==n):b.participants.push(n);writeState()}
-function deleteBoss(id){if(!canAdmin())return;st.bosses=st.bosses.filter(x=>x.id!==id);writeState()}
-function timeleft(b){if(!b.last)return'처치 기록 없음';let ms=b.last+b.cooldown-Date.now();if(ms<=0)return'🔥 출현 가능';let s=Math.floor(ms/1000);return `${Math.floor(s/3600)}시간 ${Math.floor(s%3600/60)}분 ${s%60}초`}
-function bossHTML(b){return `<div class="item"><b>👹 ${esc(b.name)}</b> <span class="pill">${b.cooldown/3600000}시간</span><div class="timer" id="tm${b.id}">${timeleft(b)}</div><p class="muted">예상 출현 ${b.last?new Date(b.last+b.cooldown).toLocaleString():'처치 기록 시 계산'} · 참여 ${b.participants?.length||0}명</p><div class="list">${(b.participants||[]).map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div><details><summary>참여 체크</summary><div class="list">${st.members.map(n=>`<button class="secondary" onclick="bossJoin(${b.id},'${escAttr(n)}')">${b.participants?.includes(n)?'☑':'□'} ${esc(n)}</button>`).join('')}</div></details>${canAdmin()?`<button class="green" onclick="recordKill(${b.id})">처치 기록 / 쿨 시작</button><button class="red" onclick="deleteBoss(${b.id})">삭제</button>`:''}</div>`}
+function addBoss(){
+  if(!canAdmin())return toast('고유관리자 또는 운영자 권한이 필요합니다');
+  let n=bn.value.trim(),h=+bc.value;
+  if(!n||h<=0)return toast('보스명과 쿨타임을 입력하세요');
+  if((st.bosses||[]).some(b=>b.name===n))return toast('이미 등록된 보스 이름입니다');
+  st.bosses.push({id:Date.now(),name:n,cooldown:h*3600000,last:0,endedBy:'',participants:[]});
+  bn.value='';bc.value='';
+  writeState();
+  toast('👹 '+n+' 보스가 등록되었습니다');
+}
+function restoreDefaultBosses(){
+  if(!canAdmin())return toast('고유관리자 또는 운영자 권한이 필요합니다');
+  const added=ensureDefaultBosses();
+  if(!added)return toast('기본 7종 보스가 모두 등록되어 있습니다');
+  writeState();
+  toast('✅ 일랜시아 모바일 기본 7종 보스가 복원되었습니다');
+}
+function endBoss(id){
+  if(!nick)return toast('로그인 후 이용할 수 있습니다');
+  let b=(st.bosses||[]).find(x=>x.id===id);
+  if(!b)return;
+  if(!confirm(b.name+' 보스를 종료 처리하고 쿨타임('+Math.round(b.cooldown/3600000*10)/10+'시간) 계산을 시작할까요?'))return;
+  b.last=Date.now();
+  b.endedBy=nick;
+  toast('⏱ '+b.name+' 종료 처리 · 쿨타임 계산 시작!');
+  writeState();
+}
+function resetBossCooldown(id){
+  if(!canAdmin())return toast('고유관리자 또는 운영자 권한이 필요합니다');
+  let b=(st.bosses||[]).find(x=>x.id===id);
+  if(!b)return;
+  b.last=0;
+  b.endedBy='';
+  b.participants=[];
+  toast(b.name+' 쿨타임 및 참여 명단이 초기화되었습니다');
+  writeState();
+}
+function toggleMyBossJoin(id){
+  if(!nick)return toast('로그인 후 참여를 선택할 수 있습니다');
+  let b=(st.bosses||[]).find(x=>x.id===id);
+  if(!b)return;
+  b.participants=b.participants||[];
+  if(b.participants.includes(nick)){
+    b.participants=b.participants.filter(x=>x!==nick);
+    toast(b.name+' 참여 해제됨');
+  }else{
+    b.participants.push(nick);
+    toast('✅ '+b.name+' 참여 체크됨 ('+nick+')');
+  }
+  writeState();
+}
+function deleteBoss(id){
+  if(!canAdmin())return;
+  let b=(st.bosses||[]).find(x=>x.id===id);
+  if(b&&DEFAULT_ELANCIA_BOSSES.some(d=>d.name===b.name)){
+    return toast('기본 7종 보스는 삭제할 수 없습니다 (쿨타임 초기화만 가능)');
+  }
+  st.bosses=st.bosses.filter(x=>x.id!==id);
+  writeState();
+}
+function timeleft(b){
+  if(!b.last)return'대기 중 (종료 시 계산 시작)';
+  let ms=b.last+b.cooldown-Date.now();
+  if(ms<=0)return'🔥 출현 가능';
+  let s=Math.floor(ms/1000);
+  return `${Math.floor(s/3600)}시간 ${Math.floor(s%3600/60)}분 ${s%60}초`;
+}
+function bossHTML(b){
+  const hours=Math.round((b.cooldown/3600000)*10)/10;
+  const joined=(b.participants||[]).includes(nick);
+  const isDefault=DEFAULT_ELANCIA_BOSSES.some(d=>d.name===b.name);
+  const spawnInfo=b.last
+    ?`다음 예상 출현: <b>${new Date(b.last+b.cooldown).toLocaleString('ko-KR')}</b>${b.endedBy?' (종료 처리: '+esc(b.endedBy)+')':''}`
+    :'종료 버튼을 누르면 리젠 쿨타임이 계산됩니다';
+  return `<div class="item">
+    <div class="row" style="justify-content:space-between;flex-wrap:wrap">
+      <div><b>👹 ${esc(b.name)}</b> <span class="pill">쿨타임 ${hours}시간</span></div>
+      <div style="flex:0 0 auto">
+        <button class="${joined?'green':'secondary'}" onclick="toggleMyBossJoin(${b.id})">${joined?'☑ 내 참여 완료 ('+esc(nick)+')':'□ 내 참여 체크 ('+esc(nick)+')'}</button>
+        <button class="red" onclick="endBoss(${b.id})">🏁 종료</button>
+      </div>
+    </div>
+    <div class="timer" id="tm${b.id}">${timeleft(b)}</div>
+    <p class="muted" style="margin:4px 0">${spawnInfo}</p>
+    <div style="margin-top:8px;padding:8px;background:#0d1728;border:1px solid #263652;border-radius:10px">
+      <div class="muted" style="margin-bottom:5px">👥 <b>보스 참여 선택 현황</b> (${b.participants?.length||0}명 · 본인만 체크 가능)</div>
+      <div class="list">${(b.participants||[]).map(x=>`<span class="${x===nick?'online-chip':'chip'}">${x===nick?'★ ':''}${esc(x)}</span>`).join('')||'<span class="muted">아직 체크한 길드원이 없습니다</span>'}</div>
+    </div>
+    ${canAdmin()?`<div style="margin-top:6px"><button class="secondary" onclick="resetBossCooldown(${b.id})">🔄 쿨타임·참여 초기화</button>${!isDefault?`<button class="red" onclick="deleteBoss(${b.id})">삭제</button>`:''}</div>`:''}
+  </div>`;
+}
 
 async function postNotice(){if(!canAdmin())return toast('관리자 공지는 고유관리자·운영자만 작성할 수 있습니다');let t=nt.value.trim(),b=nb.value.trim();if(!t||!b)return toast('공지 제목과 내용을 입력하세요');st.notices.unshift({id:Date.now(),title:t,body:b,important:ni.checked,author:nick,authorRole:roleLabel(),time:Date.now()});nt.value='';nb.value='';ni.checked=false;await writeState();toast('관리자 공지가 등록되었습니다');notifyAll(t,b)}
 function delNotice(id){if(!canAdmin())return;st.notices=st.notices.filter(x=>x.id!==id);writeState()}
@@ -1271,8 +1407,14 @@ function render(){
     return `<span class="online-chip">● <b>${esc(n)}</b>${badge} <small>(${g})</small></span>`;
   }).join('')||'<span class="muted">접속자 없음</span>';
 
+  ensureDefaultBosses();
+  const bossAdminPanel=document.getElementById('bossAdminPanel');
+  if(bossAdminPanel){canAdmin()?bossAdminPanel.classList.remove('hide'):bossAdminPanel.classList.add('hide')}
   document.getElementById('bosses').innerHTML=st.bosses.map(bossHTML).join('')||'<p class="muted">보스 등록 없음</p>';
-  document.getElementById('homeBosses').innerHTML=st.bosses.map(b=>`<div class="item"><b>${esc(b.name)}</b><div class="timer">${timeleft(b)}</div></div>`).join('')||'<p class="muted">보스 미등록</p>';
+  document.getElementById('homeBosses').innerHTML=st.bosses.map(b=>{
+    const hours=Math.round((b.cooldown/3600000)*10)/10;
+    return `<div class="item"><div class="row"><b>👹 ${esc(b.name)} <small class="pill">${hours}시간</small></b><span class="pill" style="flex:0 0 auto">참여 ${b.participants?.length||0}명</span></div><div class="timer" id="htm${b.id}">${timeleft(b)}</div></div>`;
+  }).join('')||'<p class="muted">보스 미등록</p>';
 
   const adminForm=document.getElementById('adminNoticeForm');
   if(adminForm){canAdmin()?adminForm.classList.remove('hide'):adminForm.classList.add('hide')}
@@ -1334,7 +1476,7 @@ function render(){
 
   document.getElementById('history').innerHTML=st.history.slice(0,15).map(x=>`<div class="item"><b>${esc(x.item)}</b> → 🏆 ${esc(x.winner)} <span class="pill">${esc(x.mode)}</span><p class="muted">${new Date(x.time).toLocaleString()} · ${x.people.map(esc).join(', ')}</p></div>`).join('')||'<p class="muted">기록 없음</p>';
 }
-setInterval(()=>st.bosses.forEach(b=>{let el=document.getElementById('tm'+b.id);if(el)el.textContent=timeleft(b)}),1000);
+setInterval(()=>st.bosses.forEach(b=>{let txt=timeleft(b);let el=document.getElementById('tm'+b.id);if(el)el.textContent=txt;let hel=document.getElementById('htm'+b.id);if(hel)hel.textContent=txt;}),1000);
 setInterval(()=>{if(!document.getElementById('app')?.classList.contains('hide'))render()},15000);
 
 document.addEventListener('visibilitychange',()=>{

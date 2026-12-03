@@ -8,17 +8,17 @@
   <!-- 구글 서치 콘솔 소유권 확인 메타 태그 -->
   <meta name="google-site-verification" content="fRiANf6dhtLzyfH2aCMMAdiclZ7GN5e3tg3izpU-em0" />
 
-  <!-- 구글 검색 노출용 설정 (M일랜픽) -->
-  <title>M일랜픽 - 일랜시아 모바일 실시간 길드 관리 시스템</title>
-  <meta name="description" content="M일랜픽 - 일랜시아 모바일 실시간 길드 관리, 보스 쿨타임 타이머, 레이드 참여 체크, 공지 및 아이템 분배 시스템">
-  <meta name="keywords" content="M일랜픽, 일랜픽, 일랜시아 모바일, 일랜시아 길드 관리, 일랜시아 보스 타이머, 폭군 길드">
+  <!-- 구글 검색 노출용 설정 (M일랜픽 · 판매 구매 게시판) -->
+  <title>M일랜픽 - 일랜시아 모바일 판매 구매 게시판 &amp; 길드 관리 시스템</title>
+  <meta name="description" content="M일랜픽 - 일랜시아 모바일 판매 구매 게시판, 아이템 갈리드 시세 정보 공유 및 실시간 길드 관리 시스템">
+  <meta name="keywords" content="M일랜픽, 일랜픽, 일랜시아 모바일, 일랜시아 판매 구매 게시판, 일랜시아 갈리드, 일랜시아 길드 관리">
   <meta name="robots" content="index, follow">
-  <link rel="canonical" href="https://gulidhelper.github.io/">
+  <link rel="canonical" href="https://gulidhelper.github.io/ElanciaM/">
 
   <!-- 링크 공유 미리보기 설정 -->
-  <meta property="og:title" content="M일랜픽 - 실시간 길드 시스템">
-  <meta property="og:description" content="보스 쿨타임 타이머, 레이드 참여, 길드 공지 및 분배 관리">
-  <meta property="og:url" content="https://gulidhelper.github.io/">
+  <meta property="og:title" content="M일랜픽 - 일랜시아 모바일 판매 구매 게시판 &amp; 길드 시스템">
+  <meta property="og:description" content="일랜시아 모바일 판매 구매 게시판(갈리드 거래 정보) 및 실시간 길드 관리 시스템">
+  <meta property="og:url" content="https://gulidhelper.github.io/ElanciaM/">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
@@ -83,7 +83,7 @@
     .result{font-size:24px;text-align:center;font-weight:900;color:#ffd66e;padding:20px}
     .hide{display:none!important}
     .status{font-size:11px;color:#8ddfbd;white-space:nowrap}
-    .toast{position:fixed;bottom:85px;left:50%;transform:translateX(-50%);background:#30425e;border:1px solid #60738f;padding:12px 16px;border-radius:12px;z-index:20;max-width:92vw;text-align:center}
+    .toast{position:fixed;bottom:85px;left:50%;transform:translateX(-50%);background:#30425e;border:1px solid #60738f;padding:12px 16px;border-radius:12px;z-index:60;max-width:92vw;text-align:center}
     .subtabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
     .subtabs.two-col{grid-template-columns:repeat(2,minmax(0,1fr))}
     .subtabs button{font-size:12px;padding:10px 4px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -104,7 +104,44 @@
     .ladderCanvas{width:100%;max-width:680px;height:auto;display:block;margin:10px auto;background:#0d1728;border:1px solid #2a3a57;border-radius:12px}
     .req-box{margin-top:12px;padding:12px;background:#0d1728;border:1px solid #2a3a57;border-radius:12px}
     .bottom{color:#687894;text-align:center;font-size:11px;padding:20px}
-    @media(max-width:480px){
+
+    /* 판매 구매 게시판 메인 허브 UI 스타일 */
+    .hub-top-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:6px 0 12px}
+    .hub-top-nav button{padding:11px 8px;font-size:14px;border-radius:12px;margin:0}
+    .hub-hero-banner{background:linear-gradient(135deg,#172a52 0%,#1f3f7a 52%,#111e38 100%);border:1px solid #3c5d99;border-radius:16px;padding:18px 16px;margin:10px 0;box-shadow:0 8px 20px rgba(0,0,0,.32)}
+    .hub-hero-title{font-size:20px;font-weight:900;color:#ffffff;margin:0 0 6px;letter-spacing:-0.3px}
+    .hub-hero-sub{font-size:13px;color:#dbeafe;margin:0;line-height:1.5}
+    .hub-entry-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+    .hub-card-guild{background:linear-gradient(145deg,#183a75 0%,#0f2347 100%);border:1px solid #3f6ec4;border-radius:15px;padding:15px 14px;text-align:left;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0}
+    .hub-card-market{background:linear-gradient(145deg,#6b4e16 0%,#3b2a0b 100%);border:1px solid #d6a43e;border-radius:15px;padding:15px 14px;text-align:left;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0}
+    .hub-card-title{font-size:15px;font-weight:900;color:#ffffff;display:block;margin-bottom:3px}
+    .hub-card-desc{font-size:11px;color:#cbd5e1;display:block;font-weight:500}
+    .hub-card-arrow{width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center;font-size:13px;flex:0 0 26px;color:#fff}
+    .market-board-box{background:#151f33;border:1px solid #2a3a57;border-radius:15px;padding:13px;margin:12px 0}
+    .market-board-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+    .market-table-wrap{overflow-x:auto;border-radius:11px;border:1px solid #273754;background:#0d1728}
+    .market-table{width:100%;border-collapse:collapse;font-size:13px;min-width:540px}
+    .market-table th{background:#1b2942;color:#cbd5e1;font-weight:800;padding:10px 8px;text-align:center;border-bottom:1px solid #2e4061;white-space:nowrap}
+    .market-table td{padding:10px 8px;border-bottom:1px solid #1e2c45;text-align:center;color:#f3f5fb;vertical-align:middle}
+    .market-table tr:last-child td{border-bottom:0}
+    .market-table tr:hover{background:#132038;cursor:pointer}
+    .market-title-cell{text-align:left!important;font-weight:700;max-width:220px}
+    .market-price-cell{font-weight:800;color:#ffd66e;white-space:nowrap}
+    .status-badge-sell{display:inline-block;padding:3px 8px;border-radius:99px;font-size:11px;font-weight:800;background:#134233;color:#8ddfbd;border:1px solid #2b7a60;white-space:nowrap}
+    .status-badge-buy{display:inline-block;padding:3px 8px;border-radius:99px;font-size:11px;font-weight:800;background:#1b3863;color:#93c5fd;border:1px solid #3b6db5;white-space:nowrap}
+    .status-badge-done{display:inline-block;padding:3px 8px;border-radius:99px;font-size:11px;font-weight:800;background:#2c3342;color:#94a3b8;border:1px solid #475569;white-space:nowrap}
+    .guild-verified-tag{display:inline-flex;align-items:center;background:#3a2c12;color:#ffd66e;border:1px solid #b5892e;border-radius:6px;padding:1px 5px;font-size:10px;font-weight:800;margin-left:4px;vertical-align:middle}
+    .hub-footer-banner{background:linear-gradient(90deg,#132342 0%,#1f3b6e 50%,#132342 100%);border:1px solid #35568f;border-radius:14px;padding:13px 14px;text-align:center;font-size:13px;font-weight:800;color:#e2e8f0;margin-top:14px}
+
+    /* 모달 팝업 스타일 */
+    .modal-backdrop{position:fixed;inset:0;background:rgba(4,9,20,.82);z-index:50;display:flex;align-items:center;justify-content:center;padding:14px;overflow-y:auto}
+    .modal-card{background:#151f33;border:1px solid #3c527a;border-radius:16px;padding:18px;width:100%;max-width:500px;max-height:90vh;overflow-y:auto;box-shadow:0 16px 40px rgba(0,0,0,.6)}
+    .modal-title{font-size:17px;font-weight:900;color:#ffd66e;margin:0 0 10px}
+    .guide-list{margin:10px 0;padding-left:18px;font-size:13px;color:#e2e8f0;line-height:1.6}
+    .guide-list li{margin-bottom:5px}
+
+    @media(max-width:520px){
+      .hub-entry-grid{grid-template-columns:1fr}
       .tabs button{font-size:11px;padding:8px 1px}
       button, .nick-box{padding:8px 10px;font-size:12px}
       .timer{font-size:18px}
@@ -113,8 +150,199 @@
   </style>
 </head>
 <body>
-<div id="login" class="wrap" style="max-width:480px;margin:6vh auto">
+
+<!-- ==================== 1. 판매 구매 게시판 메인 허브 (초기 기본 화면) ==================== -->
+<div id="marketHub" class="wrap">
+  <header class="brand">
+    <div class="brand-main">
+      <div class="logo">⚔️</div>
+      <div>
+        <h1>일랜시아 모바일</h1>
+        <div class="muted">ELANCIA MOBILE · 판매 구매 게시판</div>
+      </div>
+    </div>
+    <div class="brand-user">
+      <button type="button" class="secondary" onclick="openNoticeGuideModal(true)" style="font-size:12px;padding:8px 10px">📢 이용 안내</button>
+      <button type="button" id="hubGuildLoginBtn" onclick="openGuildEntry()">👑 길드 로그인 &gt;</button>
+    </div>
+  </header>
+
+  <nav class="hub-top-nav">
+    <button type="button" class="active" onclick="focusMarketBoard()">🛒 판매 구매 게시판</button>
+    <button type="button" class="secondary" onclick="openGuildEntry()">🛡 길드관리</button>
+  </nav>
+
+  <div class="hub-hero-banner">
+    <div class="hub-hero-title">일랜시아 모바일 판매 구매 게시판</div>
+    <p class="hub-hero-sub">게스트도 별도 가입 없이 판매·구매 게시글을 등록하고 갈리드 거래 정보를 자유롭게 공유할 수 있습니다.</p>
+  </div>
+
+  <div class="hub-entry-grid">
+    <button type="button" class="hub-card-guild" onclick="openGuildEntry()">
+      <div>
+        <span class="hub-card-title">🛡 길드관리시스템</span>
+        <span class="hub-card-desc" id="hubGuildCardDesc">길드원 전용 로그인 · 보스/분배/채팅</span>
+      </div>
+      <span class="hub-card-arrow">&gt;</span>
+    </button>
+    <button type="button" class="hub-card-market" onclick="openMarketWriteModal()">
+      <div>
+        <span class="hub-card-title">🛒 판매 구매 게시판 글쓰기</span>
+        <span class="hub-card-desc">로그인 없이 게스트 판매·구매 바로 등록</span>
+      </div>
+      <span class="hub-card-arrow">&gt;</span>
+    </button>
+  </div>
+
+  <div id="marketBoardAnchor" class="market-board-box">
+    <div class="market-board-head">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <b style="font-size:16px">📋 판매 구매 게시판</b>
+        <span class="pill" id="marketTotalCount">0건</span>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" class="secondary" onclick="refreshMarketPosts()">🔄 새로고침</button>
+        <button type="button" onclick="openMarketWriteModal()">+ 게시글 등록</button>
+      </div>
+    </div>
+
+    <div class="subtabs" style="margin-bottom:8px">
+      <button type="button" id="mTabSell" class="active" onclick="switchMarketTab('sell',this)">판매 게시판</button>
+      <button type="button" id="mTabBuy" class="secondary" onclick="switchMarketTab('buy',this)">구매 게시판</button>
+      <button type="button" id="mTabFree" class="secondary" onclick="switchMarketTab('free',this)">자유 거래</button>
+    </div>
+
+    <div class="row" style="margin-bottom:8px">
+      <select id="marketServerFilter" style="flex:0 0 115px;width:115px;margin:0" onchange="renderMarketBoard()">
+        <option value="ALL">전체 서버</option>
+        <option value="엘">서버 엘</option>
+        <option value="로랜시아">로랜시아</option>
+        <option value="기타">기타</option>
+      </select>
+      <input id="marketSearchInput" placeholder="아이템명 · 내용 · 작성자 검색" style="margin:0" oninput="renderMarketBoard()">
+      <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#cbd5e1;white-space:nowrap;flex:0 0 auto">
+        <input id="marketHideDone" type="checkbox" style="width:auto;margin:0" onchange="renderMarketBoard()"> 완료 숨김
+      </label>
+    </div>
+
+    <div class="market-table-wrap">
+      <table class="market-table">
+        <thead>
+          <tr>
+            <th style="width:48px">번호</th>
+            <th>제목 (아이템 · 설명)</th>
+            <th style="width:115px">작성자</th>
+            <th style="width:120px">갈리드</th>
+            <th style="width:68px">등록일</th>
+            <th style="width:74px">상태</th>
+          </tr>
+        </thead>
+        <tbody id="marketTableBody"></tbody>
+      </table>
+    </div>
+    <p class="muted" style="margin:8px 0 0">※ 게시글을 클릭하면 상세 내용 확인, 거래 상태 변경(완료 처리) 및 삭제를 할 수 있습니다.</p>
+  </div>
+
+  <div class="hub-footer-banner">
+    일랜시아 모바일과 함께하는 건전한 유저 거래 정보 커뮤니티
+  </div>
+  <div class="bottom">M일랜픽 · 일랜시아 모바일 판매 구매 게시판 &amp; 길드 관리 시스템</div>
+</div>
+
+<!-- ==================== 이용 안내 팝업 모달 ==================== -->
+<div id="noticeGuideModal" class="modal-backdrop hide">
+  <div class="modal-card">
+    <h3 class="modal-title">📢 일랜시아 모바일 유저 거래소 이용 안내</h3>
+    <p style="font-size:13px;color:#e2e8f0;margin:0 0 8px">
+      본 사이트는 일랜시아 모바일 이용자 간의 아이템 및 게임 내 재화 거래 정보를 공유하기 위한 커뮤니티입니다.
+    </p>
+    <ol class="guide-list">
+      <li>본 사이트는 판매 및 구매 희망 게시글을 등록하고 열람하는 정보 공유 공간입니다.</li>
+      <li>게시글 등록은 게임 이용자 누구나 자유롭게 할 수 있습니다.</li>
+      <li>실제 아이템 및 게임 재화의 교환은 게임 내 개인거래 기능을 통해 이용자 간 직접 진행합니다.</li>
+      <li>본 사이트는 게임 아이템이나 게임 재화를 보관하거나 직접 이전하지 않습니다.</li>
+      <li>현금거래, 현금 환전, 계좌이체를 통한 거래 및 환전 중개는 허용하지 않습니다.</li>
+      <li>거래 당사자는 거래 상대방과 거래 조건을 직접 확인해야 합니다.</li>
+      <li>사기, 허위 매물, 도용 및 부정거래가 의심되는 게시물은 운영정책에 따라 제한될 수 있습니다.</li>
+    </ol>
+    <p style="font-size:13px;font-weight:700;color:#ffd66e;margin:10px 0 14px">
+      본 사이트는 이용자 간 거래 정보 공유를 목적으로 운영됩니다.
+    </p>
+    <div class="row" style="justify-content:flex-end">
+      <button type="button" class="secondary" onclick="dismissNoticeGuide24h()">24시간 동안 보지 않기</button>
+      <button type="button" onclick="closeNoticeGuideModal()">닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 판매/구매 게시글 등록 모달 ==================== -->
+<div id="marketWriteModal" class="modal-backdrop hide">
+  <div class="modal-card">
+    <div class="row" style="justify-content:space-between;margin-bottom:6px">
+      <h3 class="modal-title" style="margin:0">📝 판매 구매 게시판 글 등록</h3>
+      <button type="button" class="secondary" style="padding:5px 10px" onclick="closeMarketWriteModal()">✕</button>
+    </div>
+    <p class="muted" id="marketWriteAuthHint" style="margin:0 0 8px"></p>
+
+    <div class="row">
+      <select id="mwCategory">
+        <option value="sell">판매 게시판 (팝니다)</option>
+        <option value="buy">구매 게시판 (삽니다)</option>
+        <option value="free">자유 거래</option>
+      </select>
+      <select id="mwServer">
+        <option value="엘">서버 엘</option>
+        <option value="로랜시아">로랜시아</option>
+        <option value="기타">기타</option>
+      </select>
+    </div>
+
+    <input id="mwTitle" placeholder="아이템명 / 게시글 제목 (예: 숄드레더아머 검은색 팝니다)" maxlength="60">
+    <div class="row">
+      <input id="mwPrice" type="number" min="0" placeholder="가격 입력 (단위: 갈리드)">
+      <label style="display:inline-flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap;flex:0 0 auto">
+        <input id="mwOfferCheck" type="checkbox" style="width:auto;margin:0" onchange="toggleMarketOfferPrice()"> 제시 (협의)
+      </label>
+    </div>
+    <textarea id="mwDesc" placeholder="옵션, 수량, 인게임 귓말 닉네임 또는 오픈카톡 연락처 등 거래 조건을 텍스트로 입력하세요 (현금/계좌거래 금지)" maxlength="500"></textarea>
+
+    <div class="row">
+      <input id="mwAuthor" placeholder="인게임 닉네임 (작성자)" maxlength="24">
+      <input id="mwPin" type="password" placeholder="수정/삭제 비밀번호 (4자리 이상)" maxlength="16">
+    </div>
+    <p class="muted" style="margin:2px 0 10px">※ 게스트 등록 시 입력한 비밀번호로 추후 본인이 직접 <b>거래완료</b> 변경 및 <b>삭제</b>를 할 수 있습니다.</p>
+
+    <div class="row" style="justify-content:flex-end">
+      <button type="button" class="secondary" onclick="closeMarketWriteModal()">취소</button>
+      <button type="button" class="green" id="mwSubmitBtn" onclick="submitMarketPost()">게시글 등록</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 판매/구매 게시글 상세 보기 모달 ==================== -->
+<div id="marketDetailModal" class="modal-backdrop hide">
+  <div class="modal-card">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <h3 class="modal-title" style="margin:0" id="mdTitle">게시글 상세</h3>
+      <button type="button" class="secondary" style="padding:5px 10px" onclick="closeMarketDetailModal()">✕</button>
+    </div>
+    <div id="mdMeta" style="margin-bottom:8px"></div>
+    <div class="item" style="background:#0d1728">
+      <div class="muted">희망 가격</div>
+      <div style="font-size:18px;font-weight:900;color:#ffd66e;margin:3px 0 10px" id="mdPrice"></div>
+      <div class="muted">상세 설명 및 연락처</div>
+      <div style="white-space:pre-wrap;font-size:14px;line-height:1.55;margin-top:4px;color:#f3f5fb" id="mdDesc"></div>
+    </div>
+    <div id="mdActions" style="margin-top:12px"></div>
+  </div>
+</div>
+
+<!-- ==================== 2. 기존 길드 로그인 화면 (길드관리시스템 선택 시 진입) ==================== -->
+<div id="login" class="wrap hide" style="max-width:480px;margin:4vh auto">
   <div class="panel">
+    <div style="margin-bottom:10px">
+      <button type="button" class="secondary" style="width:100%" onclick="backToMarketHub()">← 판매 구매 게시판으로 돌아가기</button>
+    </div>
     <div class="brand">
       <div class="brand-main">
         <div class="logo">⚔️</div>
@@ -156,6 +384,7 @@
   </div>
 </div>
 
+<!-- ==================== 3. 기존 길드관리시스템 메인 앱 (보호 유지) ==================== -->
 <div id="app" class="wrap hide">
   <header class="brand">
     <div class="brand-main">
@@ -170,6 +399,7 @@
       </div>
     </div>
     <div class="brand-user">
+      <button type="button" class="secondary" onclick="backToMarketHub()">🛒 판매 구매 게시판</button>
       <span id="myNick" class="nick-box"></span>
       <button type="button" class="secondary" onclick="leave()">로그아웃</button>
     </div>
@@ -210,7 +440,7 @@
 
   <section id="boss" class="page">
     <div class="panel">
-      <h3>⏱ 보스 쿨타임 계산기 & 참여 선택</h3>
+      <h3>⏱ 보스 쿨타임 계산기 &amp; 참여 선택</h3>
       <p class="muted">보스 참여자는 <b>참여 체크</b> 버튼으로 본인 참여 여부를 표시합니다. 처치 완료 시 <b>종료</b> 버튼을 누르면 현재 참여자 명단과 정확한 종료 시각(년·월·일·시·분·초)이 기록되고 쿨타임이 시작됩니다.</p>
       <div id="bosses"></div>
     </div>
@@ -246,7 +476,7 @@
         <input id="nt" placeholder="공지 제목">
         <textarea id="nb" placeholder="길드원에게 알릴 공지 내용을 입력하세요"></textarea>
         <label style="display:inline-flex;align-items:center;gap:6px;margin:4px 0"><input id="ni" type="checkbox" style="width:auto;margin:0"> 중요 공지 상단 고정</label><br>
-        <button type="button" onclick="postNotice()">공지 등록 & 알림</button>
+        <button type="button" onclick="postNotice()">공지 등록 &amp; 알림</button>
       </div>
       <div id="notices"></div>
     </div>
@@ -390,7 +620,7 @@
 
 <noscript>
   <div style="padding:20px;color:#fff;background:#0b1120;text-align:center">
-    M일랜픽 - 일랜시아 모바일 실시간 길드 관리 시스템입니다. 보스 쿨타임 타이머, 레이드 참여 체크, 길드 공지 및 아이템 분배 기능을 이용하려면 JavaScript를 활성화해 주세요.
+    M일랜픽 - 일랜시아 모바일 판매 구매 게시판 및 실시간 길드 관리 시스템입니다. JavaScript를 활성화해 주세요.
   </div>
 </noscript>
 
@@ -401,6 +631,7 @@ const FIXED_OWNER_PW = '1276084246';
 const PRIMARY_GUILD = '폭군';
 const OWNER_GUILD = '관리자';
 const DEFAULT_GUILDS = [PRIMARY_GUILD];
+const GUIDE_HIDE_UNTIL_KEY = 'elanciam_market_guide_hide_until_v1';
 
 const DEFAULT_ELANCIA_BOSSES = [
   {id:1001,name:'유익인대장',cooldown:12*3600000,last:0,endedBy:'',participants:[],participantMeta:{}},
@@ -436,6 +667,19 @@ function formatFullDateTime(ts){
   return d.getFullYear() + '년 ' + pad(d.getMonth() + 1) + '월 ' + pad(d.getDate()) + '일 ' + pad(d.getHours()) + '시 ' + pad(d.getMinutes()) + '분 ' + pad(d.getSeconds()) + '초';
 }
 
+function formatShortMonthDay(ts){
+  if(!ts) return '-';
+  const d = new Date(ts);
+  const pad = n => String(n).padStart(2, '0');
+  return pad(d.getMonth() + 1) + '.' + pad(d.getDate());
+}
+
+function formatGalid(val){
+  const n = Number(val || 0);
+  if(!Number.isFinite(n) || n <= 0) return '가격 협의';
+  return n.toLocaleString('ko-KR') + ' 갈리드';
+}
+
 function blankState(){
   return {
     guilds:[...DEFAULT_GUILDS],
@@ -446,6 +690,7 @@ function blankState(){
     deletedNoticeIds:{},
     deletedBoardIds:{},
     deletedRequestIds:{},
+    deletedMarketPostIds:{},
     guildRequests:[],
     members:[],
     bannedIps:{},
@@ -465,6 +710,7 @@ function blankState(){
     chats:[],
     history:[],
     quickLootHistory:[],
+    marketPosts:[],
     admins:[],
     adminPws:{},
     memberPws:{},
@@ -497,6 +743,8 @@ let loginPollTimer = null;
 let forcingLogout = false;
 let lastGuildListKey = '';
 let _monoTs = 0;
+let currentMarketTab = 'sell';
+let activeMarketDetailId = null;
 
 function nextMonoTs(){
   const now = Date.now();
@@ -681,6 +929,361 @@ function escAttr(s){
   return String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 }
 
+/* ==================== 판매 구매 게시판 & 이용 안내 팝업 로직 ==================== */
+function openNoticeGuideModal(forceShow){
+  try{
+    if(!forceShow){
+      const hideUntil = Number(localStorage.getItem(GUIDE_HIDE_UNTIL_KEY) || 0);
+      if(hideUntil > Date.now()) return;
+    }
+    const modal = document.getElementById('noticeGuideModal');
+    if(modal) modal.classList.remove('hide');
+  }catch(_){}
+}
+
+function closeNoticeGuideModal(){
+  const modal = document.getElementById('noticeGuideModal');
+  if(modal) modal.classList.add('hide');
+}
+
+function dismissNoticeGuide24h(){
+  try{
+    localStorage.setItem(GUIDE_HIDE_UNTIL_KEY, String(Date.now() + 24 * 60 * 60 * 1000));
+  }catch(_){}
+  closeNoticeGuideModal();
+  toast('24시간 동안 이용 안내 팝업을 표시하지 않습니다.');
+}
+
+function updateHubHeaderStatus(){
+  const loginBtn = document.getElementById('hubGuildLoginBtn');
+  const cardDesc = document.getElementById('hubGuildCardDesc');
+  const activeNick = resolveActiveNick();
+  if(activeNick){
+    if(loginBtn) loginBtn.textContent = '🛡 ' + activeNick + ' (길드 입장) >';
+    if(cardDesc) cardDesc.textContent = activeNick + ' 님 로그인됨 · 길드관리시스템 바로 이동';
+  }else{
+    if(loginBtn) loginBtn.textContent = '👑 길드 로그인 >';
+    if(cardDesc) cardDesc.textContent = '길드원 전용 로그인 · 보스/분배/채팅';
+  }
+}
+
+function openGuildEntry(){
+  const hubEl = document.getElementById('marketHub');
+  const loginEl = document.getElementById('login');
+  const appEl = document.getElementById('app');
+  if(hubEl) hubEl.classList.add('hide');
+
+  const activeNick = resolveActiveNick();
+  if(activeNick){
+    nick = activeNick;
+    if(loginEl) loginEl.classList.add('hide');
+    if(appEl) appEl.classList.remove('hide');
+    applyLoggedInUI();
+    render();
+  }else{
+    if(appEl) appEl.classList.add('hide');
+    if(loginEl) loginEl.classList.remove('hide');
+    renderGuildOptions(selectedGuild || PRIMARY_GUILD, true);
+  }
+}
+
+function backToMarketHub(){
+  const hubEl = document.getElementById('marketHub');
+  const loginEl = document.getElementById('login');
+  const appEl = document.getElementById('app');
+  if(loginEl) loginEl.classList.add('hide');
+  if(appEl) appEl.classList.add('hide');
+  if(hubEl) hubEl.classList.remove('hide');
+  updateHubHeaderStatus();
+  renderMarketBoard();
+}
+
+function focusMarketBoard(){
+  const el = document.getElementById('marketBoardAnchor');
+  if(el) el.scrollIntoView({behavior:'smooth'});
+}
+
+function switchMarketTab(tabKey, btn){
+  currentMarketTab = tabKey;
+  ['mTabSell', 'mTabBuy', 'mTabFree'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el){ el.classList.remove('active'); el.classList.add('secondary'); }
+  });
+  if(btn){
+    btn.classList.remove('secondary');
+    btn.classList.add('active');
+  }
+  renderMarketBoard();
+}
+
+async function refreshMarketPosts(){
+  if(db){
+    await pullAndMergeServerState();
+  }
+  renderMarketBoard();
+  toast('판매 구매 게시판을 새로고침했습니다.');
+}
+
+function toggleMarketOfferPrice(){
+  const chk = document.getElementById('mwOfferCheck');
+  const inp = document.getElementById('mwPrice');
+  if(!inp || !chk) return;
+  if(chk.checked){
+    inp.value = '';
+    inp.disabled = true;
+    inp.placeholder = '가격 협의 (제시)';
+  }else{
+    inp.disabled = false;
+    inp.placeholder = '가격 입력 (단위: 갈리드)';
+  }
+}
+
+function openMarketWriteModal(){
+  const modal = document.getElementById('marketWriteModal');
+  if(!modal) return;
+  const catSel = document.getElementById('mwCategory');
+  if(catSel) catSel.value = currentMarketTab || 'sell';
+
+  const activeNick = resolveActiveNick();
+  const authorInp = document.getElementById('mwAuthor');
+  const hintEl = document.getElementById('marketWriteAuthHint');
+  if(activeNick){
+    if(authorInp && !authorInp.value) authorInp.value = activeNick;
+    if(hintEl) hintEl.textContent = '✅ 길드원(' + activeNick + ') 인증 상태로 등록됩니다. 게시글에 길드 소속 배지가 표시됩니다.';
+  }else{
+    if(hintEl) hintEl.textContent = '👤 게스트(비로그인) 등록 모드입니다. 닉네임과 수정/삭제용 비밀번호를 입력하세요.';
+  }
+  modal.classList.remove('hide');
+}
+
+function closeMarketWriteModal(){
+  const modal = document.getElementById('marketWriteModal');
+  if(modal) modal.classList.add('hide');
+}
+
+async function submitMarketPost(){
+  if(!myClientIp) await fetchClientIp();
+  const ipBan = getBannedIpInfo(myClientIp);
+  if(ipBan){
+    return toast('차단(벤)된 IP에서는 게시글을 등록할 수 없습니다.');
+  }
+
+  const cat = (document.getElementById('mwCategory') && document.getElementById('mwCategory').value) || 'sell';
+  const server = (document.getElementById('mwServer') && document.getElementById('mwServer').value) || '엘';
+  const title = ((document.getElementById('mwTitle') && document.getElementById('mwTitle').value) || '').trim();
+  const isOffer = Boolean(document.getElementById('mwOfferCheck') && document.getElementById('mwOfferCheck').checked);
+  const priceRaw = Number((document.getElementById('mwPrice') && document.getElementById('mwPrice').value) || 0);
+  const desc = ((document.getElementById('mwDesc') && document.getElementById('mwDesc').value) || '').trim();
+  const author = ((document.getElementById('mwAuthor') && document.getElementById('mwAuthor').value) || '').trim();
+  const pin = ((document.getElementById('mwPin') && document.getElementById('mwPin').value) || '').trim();
+
+  if(!title) return toast('아이템명 또는 게시글 제목을 입력하세요');
+  if(!isOffer && (!Number.isFinite(priceRaw) || priceRaw < 0)) return toast('올바른 갈리드 금액을 입력하세요');
+  if(!desc) return toast('상세 설명 또는 연락 방법을 입력하세요');
+  if(!author) return toast('작성자(인게임 닉네임)를 입력하세요');
+  if(pin.length < 4) return toast('수정/삭제 비밀번호를 4자리 이상 입력하세요');
+
+  const btn = document.getElementById('mwSubmitBtn');
+  if(btn) btn.disabled = true;
+
+  try{
+    if(db) await pullAndMergeServerState();
+    const activeNick = resolveActiveNick();
+    const isGuildMember = Boolean(activeNick && nickKeyNorm(activeNick) === nickKeyNorm(author));
+    const guildLabel = isGuildMember ? getEffectiveGuildLabel(activeNick, selectedGuild) : '';
+
+    const now = nextMonoTs();
+    st.marketPosts = st.marketPosts || [];
+    st.marketPosts.unshift({
+      id: now,
+      category: cat,
+      server: server,
+      title: title,
+      price: isOffer ? 0 : Math.floor(priceRaw),
+      isOffer: isOffer,
+      desc: desc,
+      author: author,
+      pin: pin,
+      isGuild: isGuildMember,
+      guildName: guildLabel,
+      status: 'open',
+      updatedAt: now,
+      time: now
+    });
+    st.marketPosts = st.marketPosts.slice(0, 300);
+
+    document.getElementById('mwTitle').value = '';
+    document.getElementById('mwPrice').value = '';
+    document.getElementById('mwPrice').disabled = false;
+    document.getElementById('mwOfferCheck').checked = false;
+    document.getElementById('mwDesc').value = '';
+    document.getElementById('mwPin').value = '';
+
+    closeMarketWriteModal();
+    currentMarketTab = cat;
+    ['mTabSell', 'mTabBuy', 'mTabFree'].forEach(id => {
+      const el = document.getElementById(id);
+      if(el){ el.classList.remove('active'); el.classList.add('secondary'); }
+    });
+    const tabBtnId = cat === 'sell' ? 'mTabSell' : (cat === 'buy' ? 'mTabBuy' : 'mTabFree');
+    const activeBtn = document.getElementById(tabBtnId);
+    if(activeBtn){ activeBtn.classList.remove('secondary'); activeBtn.classList.add('active'); }
+
+    try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
+    renderMarketBoard();
+    if(db) await pushStateToServer();
+    toast('게시글이 판매 구매 게시판에 등록되었습니다.');
+  }finally{
+    if(btn) btn.disabled = false;
+  }
+}
+
+function getMarketStatusBadge(post){
+  if(post.status === 'done'){
+    return '<span class="status-badge-done">거래완료</span>';
+  }
+  if(post.category === 'buy'){
+    return '<span class="status-badge-buy">구매중</span>';
+  }
+  if(post.category === 'free'){
+    return '<span class="status-badge-sell">진행중</span>';
+  }
+  return '<span class="status-badge-sell">판매중</span>';
+}
+
+function renderMarketBoard(){
+  const tbody = document.getElementById('marketTableBody');
+  const countEl = document.getElementById('marketTotalCount');
+  if(!tbody) return;
+
+  const serverFilter = (document.getElementById('marketServerFilter') && document.getElementById('marketServerFilter').value) || 'ALL';
+  const query = ((document.getElementById('marketSearchInput') && document.getElementById('marketSearchInput').value) || '').trim().toLowerCase();
+  const hideDone = Boolean(document.getElementById('marketHideDone') && document.getElementById('marketHideDone').checked);
+
+  const allPosts = (st.marketPosts || []).filter(p => {
+    if(!p) return false;
+    const cat = p.category || 'sell';
+    if(cat !== currentMarketTab) return false;
+    if(serverFilter !== 'ALL' && (p.server || '엘') !== serverFilter) return false;
+    if(hideDone && p.status === 'done') return false;
+    if(query){
+      const hay = (String(p.title || '') + ' ' + String(p.desc || '') + ' ' + String(p.author || '')).toLowerCase();
+      if(!hay.includes(query)) return false;
+    }
+    return true;
+  });
+
+  if(countEl) countEl.textContent = allPosts.length + '건';
+
+  if(!allPosts.length){
+    tbody.innerHTML = '<tr><td colspan="6" style="padding:26px 10px;color:#9cabc4">등록된 게시글이 없습니다. 우측 상단 <b>+ 게시글 등록</b> 버튼으로 첫 글을 올려보세요!</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = allPosts.map((p, idx) => {
+    const no = allPosts.length - idx;
+    const gBadge = p.isGuild ? '<span class="guild-verified-tag">' + esc(p.guildName || '길드') + '</span>' : '';
+    const priceText = p.isOffer ? '가격 협의' : formatGalid(p.price);
+    const shortDesc = String(p.desc || '').replace(/\s+/g, ' ').slice(0, 34);
+    return '<tr onclick="openMarketDetailModal(' + p.id + ')">' +
+      '<td>' + no + '</td>' +
+      '<td class="market-title-cell">' +
+        '<span class="pill" style="margin-right:5px">' + esc(p.server || '엘') + '</span>' +
+        '<span>' + esc(p.title) + '</span>' +
+        (shortDesc ? '<div class="muted" style="font-size:11px;margin-top:2px">' + esc(shortDesc) + '</div>' : '') +
+      '</td>' +
+      '<td>' + esc(p.author || '-') + gBadge + '</td>' +
+      '<td class="market-price-cell">' + esc(priceText) + '</td>' +
+      '<td class="muted">' + formatShortMonthDay(p.time || p.id) + '</td>' +
+      '<td>' + getMarketStatusBadge(p) + '</td>' +
+    '</tr>';
+  }).join('');
+}
+
+function openMarketDetailModal(id){
+  const post = (st.marketPosts || []).find(p => String(p.id) === String(id));
+  if(!post) return toast('게시글을 찾을 수 없습니다');
+  activeMarketDetailId = post.id;
+
+  const catLabel = post.category === 'buy' ? '구매 게시판' : (post.category === 'free' ? '자유 거래' : '판매 게시판');
+  const gBadge = post.isGuild ? '<span class="guild-verified-tag">🛡 ' + esc(post.guildName || '길드 인증') + '</span>' : '';
+  document.getElementById('mdTitle').textContent = post.title;
+  document.getElementById('mdMeta').innerHTML =
+    '<div class="list">' +
+      getMarketStatusBadge(post) +
+      '<span class="pill">' + esc(catLabel) + '</span>' +
+      '<span class="pill">서버 ' + esc(post.server || '엘') + '</span>' +
+      '<span class="pill">작성자: ' + esc(post.author) + gBadge + '</span>' +
+      '<span class="muted">' + formatFullDateTime(post.time || post.id) + '</span>' +
+    '</div>';
+  document.getElementById('mdPrice').textContent = post.isOffer ? '가격 협의 (제시)' : formatGalid(post.price);
+  document.getElementById('mdDesc').textContent = post.desc || '';
+
+  const isDone = post.status === 'done';
+  const toggleBtnText = isDone ? '🔄 거래중으로 되돌리기' : '✅ 거래완료 처리';
+  document.getElementById('mdActions').innerHTML =
+    '<div class="row">' +
+      '<input id="mdPinInput" type="password" placeholder="작성 시 설정한 비밀번호 입력 (관리자는 생략 가능)" style="margin:0">' +
+      '<button type="button" class="' + (isDone ? 'secondary' : 'green') + '" onclick="toggleMarketPostStatus(' + post.id + ')">' + toggleBtnText + '</button>' +
+      '<button type="button" class="red" onclick="deleteMarketPost(' + post.id + ')">삭제</button>' +
+    '</div>';
+
+  document.getElementById('marketDetailModal').classList.remove('hide');
+}
+
+function closeMarketDetailModal(){
+  activeMarketDetailId = null;
+  const modal = document.getElementById('marketDetailModal');
+  if(modal) modal.classList.add('hide');
+}
+
+async function toggleMarketPostStatus(id){
+  if(db) await pullAndMergeServerState();
+  const post = (st.marketPosts || []).find(p => String(p.id) === String(id));
+  if(!post) return toast('게시글을 찾을 수 없습니다');
+
+  const inputPin = ((document.getElementById('mdPinInput') && document.getElementById('mdPinInput').value) || '').trim();
+  const isStaff = canAdmin();
+  if(!isStaff && inputPin !== String(post.pin || '')){
+    return toast('작성 시 입력한 비밀번호가 일치하지 않습니다.');
+  }
+
+  const now = nextMonoTs();
+  post.status = post.status === 'done' ? 'open' : 'done';
+  post.updatedAt = now;
+
+  try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
+  if(db) await pushStateToServer();
+  renderMarketBoard();
+  openMarketDetailModal(id);
+  toast(post.status === 'done' ? '거래완료 상태로 변경되었습니다.' : '거래중 상태로 변경되었습니다.');
+}
+
+async function deleteMarketPost(id){
+  if(db) await pullAndMergeServerState();
+  const post = (st.marketPosts || []).find(p => String(p.id) === String(id));
+  if(!post) return toast('게시글을 찾을 수 없습니다');
+
+  const inputPin = ((document.getElementById('mdPinInput') && document.getElementById('mdPinInput').value) || '').trim();
+  const isStaff = canAdmin();
+  if(!isStaff && inputPin !== String(post.pin || '')){
+    return toast('작성 시 입력한 비밀번호가 일치하지 않습니다.');
+  }
+  if(!confirm('이 게시글을 삭제할까요?')) return;
+
+  const now = nextMonoTs();
+  st.deletedMarketPostIds = st.deletedMarketPostIds || {};
+  st.deletedMarketPostIds[String(id)] = Math.max(Number(st.deletedMarketPostIds[String(id)] || 0), now, Number(id || 0));
+  st.marketPosts = (st.marketPosts || []).filter(p => String(p.id) !== String(id));
+
+  try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
+  if(db) await pushStateToServer();
+  closeMarketDetailModal();
+  renderMarketBoard();
+  toast('게시글이 삭제되었습니다.');
+}
+
+/* ==================== 기존 길드관리시스템 로직 (원형 보호 유지) ==================== */
 function setConnectionStatus(msg){
   const el = document.getElementById('connection');
   if(el && el.textContent !== String(msg || '')){
@@ -1142,10 +1745,13 @@ function resetUiToLoginScreen(savedNick, savedGuild, message){
     const el = document.getElementById(id);
     if(el) el.classList.add('hide');
   });
+  const hubEl = document.getElementById('marketHub');
   const appEl = document.getElementById('app');
   const loginEl = document.getElementById('login');
+  if(hubEl) hubEl.classList.add('hide');
   if(appEl) appEl.classList.add('hide');
   if(loginEl) loginEl.classList.remove('hide');
+  updateHubHeaderStatus();
   startLoginPolling();
   if(db){
     pullAndMergeServerState().then(() => renderGuildOptions(savedGuild || selectedGuild));
@@ -1223,6 +1829,7 @@ function saveLocal(){
   try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
   if(syncCurrentUserRole(true)) return;
   render();
+  renderMarketBoard();
 }
 
 function ensureMemberRegistered(name, guildName, isFreshLogin){
@@ -1426,6 +2033,11 @@ function mergeGuildState(target, incoming){
     mergedDeletedRequestIds[k] = Math.max(Number((a.deletedRequestIds && a.deletedRequestIds[k]) || 0), Number(b.deletedRequestIds[k] || 0));
   });
 
+  const mergedDeletedMarketIds = Object.assign({}, a.deletedMarketPostIds || {}, b.deletedMarketPostIds || {});
+  Object.keys(b.deletedMarketPostIds || {}).forEach(k => {
+    mergedDeletedMarketIds[k] = Math.max(Number((a.deletedMarketPostIds && a.deletedMarketPostIds[k]) || 0), Number(b.deletedMarketPostIds[k] || 0));
+  });
+
   const mergedGuilds = [PRIMARY_GUILD];
   const seenGuildKeys = new Set([guildKeyNorm(PRIMARY_GUILD), guildKeyNorm(OWNER_GUILD)]);
   [...(b.guilds || []), ...(a.guilds || [])].forEach(g => {
@@ -1604,7 +2216,10 @@ function mergeGuildState(target, incoming){
       if(!item || item.id == null) return;
       const delAt = Number(del[String(item.id)] || 0);
       if(delAt > 0 && Number(item.id || 0) <= delAt) return;
-      map.set(item.id, item);
+      const prev = map.get(item.id);
+      if(!prev || Number(item.updatedAt || item.time || 0) >= Number(prev.updatedAt || prev.time || 0)){
+        map.set(item.id, item);
+      }
     });
     return [...map.values()].sort((x, y) => (y.id || 0) - (x.id || 0));
   };
@@ -1635,6 +2250,7 @@ function mergeGuildState(target, incoming){
   const mergedQuickLoot = mergeById(a.quickLootHistory, b.quickLootHistory).slice(0, 150).map(item =>
     Object.assign({}, item, {guild: normalizeGuildName(item.guild, mergedRemovedGuilds, mergedDismissedGuildKeys, mergedApprovedAt) || PRIMARY_GUILD})
   );
+  const mergedMarketPosts = mergeById(a.marketPosts, b.marketPosts, mergedDeletedMarketIds).slice(0, 300);
 
   return {
     guilds: mergedGuilds,
@@ -1645,6 +2261,7 @@ function mergeGuildState(target, incoming){
     deletedNoticeIds: mergedDeletedNoticeIds,
     deletedBoardIds: mergedDeletedBoardIds,
     deletedRequestIds: mergedDeletedRequestIds,
+    deletedMarketPostIds: mergedDeletedMarketIds,
     guildRequests: mergedGuildRequests,
     members: mergedMembers,
     bannedIps: mergedBannedIps,
@@ -1687,6 +2304,7 @@ function mergeGuildState(target, incoming){
     chats: mergedChats,
     history: mergeById(a.history, b.history),
     quickLootHistory: mergedQuickLoot,
+    marketPosts: mergedMarketPosts,
     admins: mergedAdmins,
     adminPws: mergedAdminPws,
     memberPws: mergedMemberPws,
@@ -1732,6 +2350,7 @@ function ensureRealtimeStateSubscription(){
         }
         renderGuildOptions(selectedGuild);
         try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
+        renderMarketBoard();
         if(nick){
           if(syncCurrentUserRole(true)) return;
           render();
@@ -1753,8 +2372,9 @@ function startLoginPolling(){
       await pullAndMergeServerState();
     }else{
       renderGuildOptions(selectedGuild);
+      renderMarketBoard();
     }
-  }, 1500);
+  }, 2000);
 }
 
 function stopLoginPolling(){
@@ -1770,6 +2390,9 @@ async function initSupabase(){
     renderGuildOptions(selectedGuild, true);
   }catch(_){}
 
+  renderMarketBoard();
+  updateHubHeaderStatus();
+
   const client = ensureSupabaseClient();
   if(!client){
     setConnectionStatus('로컬 모드 준비 완료 · 폭군 길드 입장 가능');
@@ -1781,6 +2404,7 @@ async function initSupabase(){
   startLoginPolling();
   await pullAndMergeServerState();
   renderGuildOptions(selectedGuild);
+  renderMarketBoard();
 }
 
 function applyLoggedInUI(){
@@ -1796,12 +2420,15 @@ function applyLoggedInUI(){
   if(gTitle) gTitle.textContent = 'M일랜픽 · 실시간 길드 시스템';
   const gAff = document.getElementById('guildAffiliation');
   if(gAff) gAff.textContent = '소속 : ' + displayGuild;
+  const hubEl = document.getElementById('marketHub');
   const loginEl = document.getElementById('login');
   const appEl = document.getElementById('app');
+  if(hubEl) hubEl.classList.add('hide');
   if(loginEl) loginEl.classList.add('hide');
   if(appEl) appEl.classList.remove('hide');
   const myNickEl = document.getElementById('myNick');
   if(myNickEl) myNickEl.textContent = nick || '';
+  updateHubHeaderStatus();
 }
 
 async function restoreSessionIfExists(){
@@ -1824,8 +2451,7 @@ async function restoreSessionIfExists(){
 
     ensureSupabaseClient();
     ensureMemberRegistered(nick, selectedGuild, false);
-    applyLoggedInUI();
-    render();
+    updateHubHeaderStatus();
 
     await fetchClientIp();
     if(db) await pullAndMergeServerState();
@@ -1843,8 +2469,7 @@ async function restoreSessionIfExists(){
 
     ensureMemberRegistered(nick, selectedGuild, false);
     if(syncCurrentUserRole(true)) return;
-    applyLoggedInUI();
-    render();
+    updateHubHeaderStatus();
 
     if(getBannedIpInfo(myClientIp)){
       clearSession();
@@ -1880,8 +2505,8 @@ async function restoreSessionIfExists(){
     await pushStateToServer();
     if(db) await startRealtime();
     startHeartbeat();
-    applyLoggedInUI();
-    render();
+    updateHubHeaderStatus();
+    renderMarketBoard();
   }catch(_){}
 }
 
@@ -2001,6 +2626,7 @@ function ensureBroadcastChannel(){
           ensureMemberRegistered(activeNick, selectedGuild, false);
         }
         renderGuildOptions(selectedGuild);
+        renderMarketBoard();
         if(nick && syncCurrentUserRole(true)) return;
         try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
         if(nick) render();
@@ -2035,6 +2661,7 @@ async function pullAndMergeServerState(){
         ensureMemberRegistered(activeNick, selectedGuild, false);
       }
       renderGuildOptions(selectedGuild);
+      renderMarketBoard();
       try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
       if(nick){
         if(syncCurrentUserRole(true)) return;
@@ -2357,7 +2984,7 @@ async function leave(){
   if(db){
     try{await db.from('guild_state').upsert({guild_key: guildKey, data: st});}catch(_){}
   }
-  resetUiToLoginScreen(prevNick, PRIMARY_GUILD, '');
+  resetUiToLoginScreen(prevNick, PRIMARY_GUILD, '로그아웃되었습니다.');
 }
 
 function show(id, btn){
@@ -3245,6 +3872,7 @@ function raidToggle(n){
 
 function render(){
   renderGuildOptions(selectedGuild === OWNER_GUILD ? PRIMARY_GUILD : selectedGuild);
+  updateHubHeaderStatus();
   const appEl = document.getElementById('app');
   if(!appEl || appEl.classList.contains('hide')) return;
   const fallbackNick = resolveActiveNick();
@@ -3517,6 +4145,7 @@ document.addEventListener('visibilitychange', () => {
   if(document.visibilityState === 'visible'){
     if(db){
       pullAndMergeServerState().then(() => {
+        renderMarketBoard();
         if(!nick) return;
         if(shouldForceLogoutMember()){
           forceLogoutRemovedMember(nick, '길드원 목록에서 삭제되어 로그인 화면으로 복귀했습니다.');
@@ -3536,6 +4165,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 (async () => {
+  openNoticeGuideModal(false);
   await initSupabase();
   await restoreSessionIfExists();
 })();

@@ -1510,7 +1510,6 @@ function removeQuickLootItemRow(uid){
   renderQuickLootItemRows();
 }
 
-// 수량(qty)의 각 1개마다 참여자 중 한 명을 독립적으로 완전 무작위 추첨
 function allocateQtyAmongParticipants(participants,qty){
   const counts=new Map(participants.map(p=>[p,0]));
   for(let i=0;i<qty;i++){
@@ -1523,7 +1522,6 @@ function allocateQtyAmongParticipants(participants,qty){
     .filter(a=>a.count>0);
 }
 
-// 기록/송출용: 닉네임별 획득 아이템 목록 집계 ("닉네임 : 아이템1 (1개)  아이템2 (4개)")
 function buildUserSummaryLines(itemResults, participants){
   const byUser=new Map();
   (participants||[]).forEach(p=>byUser.set(p,[]));
@@ -1930,14 +1928,15 @@ function render(){
 
   document.getElementById('requests').innerHTML=(st.requests||[]).map(r=>`<div class="item"><b>${esc(r.title)}</b> <span class="badge-req">${esc(r.category||'요청')}</span> <span class="${r.done?'badge-done':'pill'}">${r.done?'✅ 반영 완료':'⏳ 검토 중'}</span><p style="white-space:pre-wrap">${esc(r.body)}</p><small class="muted">요청자: ${esc(r.author)} (${esc(r.guild||'폭군')}) · ${formatFullDateTime(r.time)}</small><div style="margin-top:6px">${canAdmin()?`<button type="button" class="${r.done?'secondary':'green'}" onclick="toggleRequestDone(${r.id})">${r.done?'검토 중으로 변경':'✅ 완료 처리'}</button>`:''}${(canAdmin()||r.author===nick)?`<button type="button" class="red" onclick="delRequest(${r.id},'${escAttr(r.author)}')">삭제</button>`:''}</div></div>`).join('')||'<p class="muted">접수된 업데이트 요청이 없습니다. 필요한 기능을 요청해 주세요!</p>';
 
+  const isOwner=role==='owner';
   document.getElementById('members').innerHTML=st.members.map(n=>{
     const isOnline=onlineMembers.includes(n);
     const setPw=(st.adminPws||{})[n]||(st.memberPws||{})[n]||'';
     const mIp=normalizeIp((st.memberIps||{})[n]||'');
     const guildTag=`<small class="pill">${esc((st.guildMembership||{})[n]||'미선택')}</small>`;
-    const ipTag=canAdmin()?`<small class="pill">${mIp?'🌐 '+esc(mIp):'IP 미확인'}</small>`:'';
+    const ipTag=isOwner?`<small class="pill">${mIp?'🌐 '+esc(mIp):'IP 미확인'}</small>`:'';
     const roleTag=n===st.owner?'<small class="pill">👑 고유관리자</small>':((st.admins||[]).includes(n)?'<small class="pill">🛡 운영자</small>':'');
-    const pwBadge=canAdmin()&&n!==st.owner?`<small class="pill">${setPw?'🔑 PW: '+esc(setPw):'비밀번호 미설정'}</small>`:'';
+    const pwBadge=isOwner&&n!==st.owner?`<small class="pill">${setPw?'🔑 PW: '+esc(setPw):'비밀번호 미설정'}</small>`:'';
     const resetBtn=canAdmin()&&n!==st.owner&&setPw?`<button type="button" class="secondary" onclick="resetUserPassword('${escAttr(n)}')">비번 초기화</button>`:'';
     const delBtn=canAdmin()&&n!==st.owner?`<button type="button" class="red" onclick="removeMember('${escAttr(n)}')">삭제</button>`:'';
     const banBtn=canAdmin()&&n!==st.owner?`<button type="button" class="red" onclick="banUser('${escAttr(n)}')">벤</button>`:'';

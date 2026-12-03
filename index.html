@@ -351,7 +351,7 @@
     </div>
     <div id="guildRequestManagePanel" class="panel hide">
       <h3>📝 길드 등록 요청 및 추가 길드 관리 <span class="pill">고유관리자 전용</span></h3>
-      <p class="muted">대기 중인 길드 등록 요청을 <b>등록</b> 또는 <b>거절</b>할 수 있습니다. 추가된 길드를 삭제하면 해당 길드에 등록되어 있던 길드원들이 자동으로 삭제됩니다.</p>
+      <p class="muted">대기 중인 길드 등록 요청을 <b>등록</b> 또는 <b>거절</b>할 수 있습니다. 추가된 길드를 삭제하면 해당 길드에 등록되어 있던 길드원들이 이전되지 않고 전체 삭제됩니다.</p>
       <div id="addedGuildsList" style="margin-bottom:10px"></div>
       <div id="guildRequestsList"></div>
     </div>
@@ -510,6 +510,7 @@ function getEffectiveGuildLabel(userName, fallbackGuild){
   if(isOwnerUser(userName) || (role === 'owner' && userName === nick)) return OWNER_GUILD;
   const gMap = st.guildMembership || {};
   const raw = String(gMap[userName] || fallbackGuild || PRIMARY_GUILD).trim();
+  if(raw && isGuildDeleted(raw)) return '삭제된 길드';
   return normalizeGuildName(raw) || PRIMARY_GUILD;
 }
 
@@ -856,16 +857,29 @@ async function rejectGuildRequest(reqId){
 async function purgeGuildMembers(guildName, ts){
   const targetGuild = String(guildName || '').trim();
   if(!targetGuild || guildKeyNorm(targetGuild) === guildKeyNorm(PRIMARY_GUILD) || guildKeyNorm(targetGuild) === guildKeyNorm(OWNER_GUILD)) return 0;
-  const now = ts || (Date.now() + 1);
+  const targetKey = guildKeyNorm(targetGuild);
+  const now = ts || nextMonoTs();
   const gMap = st.guildMembership || {};
   const targetMembers = [...new Set([
-    ...(st.members || []).filter(m => guildKeyNorm(gMap[m]) === guildKeyNorm(targetGuild)),
-    ...Object.keys(gMap).filter(m => guildKeyNorm(gMap[m]) === guildKeyNorm(targetGuild))
+    ...(st.members || []).filter(m => guildKeyNorm(gMap[m]) === targetKey),
+    ...Object.keys(gMap).filter(m => guildKeyNorm(gMap[m]) === targetKey)
   ])].filter(m => m && !isOwnerUser(m));
 
   for(const m of targetMembers){
     await deleteMemberRecord(m, now);
   }
+  Object.keys(gMap).forEach(m => {
+    if(!isOwnerUser(m) && guildKeyNorm(gMap[m]) === targetKey){
+      delete gMap[m];
+      st.removedMembers[m] = Math.max(st.removedMembers[m] || 0, now);
+      st.members = (st.members || []).filter(x => x !== m);
+      if(st.lastSeen) delete st.lastSeen[m];
+      if(st.memberIps) delete st.memberIps[m];
+      if(st.memberPws) delete st.memberPws[m];
+      if(st.adminPws) delete st.adminPws[m];
+      st.admins = (st.admins || []).filter(x => x !== m);
+    }
+  });
   return targetMembers.length;
 }
 
@@ -876,16 +890,16 @@ async function deleteCustomGuild(guildName){
   if(db) await pullAndMergeServerState();
   if(!nick) return;
 
+  const gKey = guildKeyNorm(gName);
   const gMap = st.guildMembership || {};
   const affectedMembers = [...new Set([
-    ...(st.members || []).filter(m => guildKeyNorm(gMap[m]) === guildKeyNorm(gName)),
-    ...Object.keys(gMap).filter(m => guildKeyNorm(gMap[m]) === guildKeyNorm(gName))
+    ...(st.members || []).filter(m => guildKeyNorm(gMap[m]) === gKey),
+    ...Object.keys(gMap).filter(m => guildKeyNorm(gMap[m]) === gKey)
   ])].filter(m => m && !isOwnerUser(m));
 
-  if(!confirm("'" + gName + "' 길드를 삭제할까요?\n\n• 소속 길드원 " + affectedMembers.length + "명이 자동으로 삭제됩니다.")) return;
+  if(!confirm("'" + gName + "' 길드를 삭제할까요?\n\n• 소속 길드원 " + affectedMembers.length + "명이 다른 길드로 이전되지 않고 전체 삭제됩니다.")) return;
 
   const now = nextMonoTs();
-  const gKey = guildKeyNorm(gName);
   st.removedGuilds = st.removedGuilds || {};
   st.dismissedGuildKeys = st.dismissedGuildKeys || {};
   st.dismissedRequestIds = st.dismissedRequestIds || {};
@@ -920,13 +934,13 @@ async function deleteCustomGuild(guildName){
     clearSession();
     stopHeartbeat();
     await pushStateToServer();
-    resetUiToLoginScreen(savedNick, PRIMARY_GUILD, "'" + gName + "' 길드 삭제와 함께 소속 길드원 " + removedMemberCount + "명이 자동 삭제되었습니다.");
+    resetUiToLoginScreen(savedNick, PRIMARY_GUILD, "'" + gName + "' 길드 삭제와 함께 소속 길드원 " + removedMemberCount + "명이 전체 삭제되었습니다.");
     return;
   }
 
   await pushStateToServer();
   render();
-  toast("'" + gName + "' 길드 삭제 및 소속 길드원 " + removedMemberCount + "명 자동 삭제 완료");
+  toast("'" + gName + "' 길드 삭제 및 소속 길드원 " + removedMemberCount + "명 전체 삭제 완료");
 }
 
 function isUserActiveOperator(userName){
@@ -1213,6 +1227,12 @@ function mergeGuildState(target, incoming){
     }
     const raw = String(mergedGuildsMap[m] || '').trim();
     if(raw && guildKeyNorm(raw) !== guildKeyNorm(PRIMARY_GUILD) && isGuildDeleted(raw, mergedRemovedGuilds, mergedDismissedGuildKeys)){
+      const guildDelTs = Math.max(
+        mergedRemovedGuilds[raw] || 0,
+        mergedRemovedGuilds[guildKeyNorm(raw)] || 0,
+        mergedDismissedGuildKeys[guildKeyNorm(raw)] || 0
+      );
+      mergedRemoved[m] = Math.max(mergedRemoved[m] || 0, guildDelTs || Date.now());
       delete mergedGuildsMap[m];
       return;
     }
@@ -1248,6 +1268,7 @@ function mergeGuildState(target, incoming){
     if(!mergedMembers.includes(m)){
       delete mergedGuildsMap[m];
       if(mergedMemberIps[m]) delete mergedMemberIps[m];
+      if(mergedSeen[m]) delete mergedSeen[m];
     }
   });
 
@@ -2208,11 +2229,11 @@ async function resetUserPassword(n){
 }
 
 async function deleteMemberRecord(n, ts){
-  const now = ts || (Date.now() + 1);
+  const now = ts || nextMonoTs();
   st.removedMembers = st.removedMembers || {};
-  st.removedMembers[n] = now;
+  st.removedMembers[n] = Math.max(st.removedMembers[n] || 0, now);
   st.revokedOperators = st.revokedOperators || {};
-  st.revokedOperators[n] = now;
+  st.revokedOperators[n] = Math.max(st.revokedOperators[n] || 0, now);
   st.members = (st.members || []).filter(x => x !== n);
   st.admins = (st.admins || []).filter(x => x !== n);
   if(st.adminPws) delete st.adminPws[n];
@@ -2829,10 +2850,15 @@ function render(){
         membersHeadingEl.innerHTML = '길드별 소속 길드원 목록 <span class="pill">고유관리자 · 길드별 분류</span>';
       }
       if(membersDescEl){
-        membersDescEl.textContent = '길드별로 등록된 길드원을 나누어 표시합니다. 고유관리자는 관리자 소속으로 표시되며, 추가 길드를 삭제하면 해당 길드에 등록된 길드원이 자동으로 삭제됩니다.';
+        membersDescEl.textContent = '길드별로 등록된 길드원을 나누어 표시합니다. 고유관리자는 관리자 소속으로 표시되며, 추가 길드를 삭제하면 해당 길드에 등록된 길드원이 이전되지 않고 전체 삭제됩니다.';
       }
       const guildBuckets = [OWNER_GUILD, ...getAvailableGuilds(st)];
-      const allMembersList = st.members || [];
+      const allMembersList = (st.members || []).filter(m => {
+        if(isOwnerUser(m)) return true;
+        if((st.removedMembers || {})[m]) return false;
+        const mG = getEffectiveGuildLabel(m, PRIMARY_GUILD);
+        return mG !== '삭제된 길드';
+      });
       membersEl.innerHTML = guildBuckets.map(gName => {
         const gMembers = allMembersList.filter(m => {
           if(isOwnerUser(m)) return guildKeyNorm(gName) === guildKeyNorm(OWNER_GUILD);
@@ -2865,7 +2891,7 @@ function render(){
 
   const adminManageEl = document.getElementById('adminManage');
   if(adminManageEl){
-    const opCandidates = (isOwner ? (st.members || []) : scopedMembers).filter(n => !isOwnerUser(n));
+    const opCandidates = (isOwner ? (st.members || []) : scopedMembers).filter(n => !isOwnerUser(n) && !(st.removedMembers || {})[n] && getEffectiveGuildLabel(n, PRIMARY_GUILD) !== '삭제된 길드');
     adminManageEl.innerHTML = isOwner
       ? (opCandidates.map(n => {
           const isOp = isUserActiveOperator(n);
@@ -2886,7 +2912,7 @@ function render(){
       if(addedGuildsEl){
         addedGuildsEl.innerHTML = customGuilds.length
           ? '<div class="muted" style="margin-bottom:6px"><b>등록된 추가 길드 (' + customGuilds.length + '개)</b></div>' + customGuilds.map(g => {
-              const mCount = (st.members || []).filter(m => !isOwnerUser(m) && guildKeyNorm(getEffectiveGuildLabel(m, PRIMARY_GUILD)) === guildKeyNorm(g)).length;
+              const mCount = (st.members || []).filter(m => !isOwnerUser(m) && !(st.removedMembers || {})[m] && guildKeyNorm(getEffectiveGuildLabel(m, PRIMARY_GUILD)) === guildKeyNorm(g)).length;
               return '<div class="item member-item"><div class="member-left"><span class="member-nick">🏰 ' + esc(g) + '</span><span class="member-meta"><small class="pill">소속 길드원 ' + mCount + '명</small></span></div><div class="member-actions"><button type="button" class="red" onclick="deleteCustomGuild(\'' + escAttr(g) + '\')">길드 삭제</button></div></div>';
             }).join('')
           : '<p class="muted" style="margin:0 0 8px">추가로 등록된 길드가 없습니다.</p>';

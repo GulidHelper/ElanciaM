@@ -351,7 +351,7 @@
     </div>
     <div id="guildRequestManagePanel" class="panel hide">
       <h3>📝 길드 등록 요청 및 추가 길드 관리 <span class="pill">고유관리자 전용</span></h3>
-      <p class="muted">다른 길드에서 신청한 등록 요청을 확인하고 <b>등록</b> 또는 <b>거절</b>할 수 있습니다. 추가된 길드를 삭제하면 해당 길드에 등록되어 있던 길드원들이 자동으로 삭제됩니다.</p>
+      <p class="muted">다른 길드에서 신청한 등록 요청(삭제 후 재요청 포함)을 확인하고 <b>등록</b> 또는 <b>거절</b>할 수 있습니다. 추가된 길드를 삭제하면 해당 길드에 등록되어 있던 길드원들이 자동으로 삭제됩니다.</p>
       <div id="addedGuildsList" style="margin-bottom:10px"></div>
       <div id="guildRequestsList"></div>
     </div>
@@ -481,7 +481,8 @@ function isGuildDeleted(guildName, removedMap){
 
 function normalizeGuildName(g, removedMap){
   const s = String(g || '').trim();
-  if(!s || s === '미선택' || s === '폭군2') return PRIMARY_GUILD;
+  if(!s) return '';
+  if(s === '미선택' || s === '폭군2') return PRIMARY_GUILD;
   if(isGuildDeleted(s, removedMap)) return '';
   return s;
 }
@@ -625,11 +626,13 @@ function renderGuildOptions(preferred){
 function isMemberInGuild(memberName, targetGuild){
   if(!memberName) return false;
   if(st.owner && memberName === st.owner) return true;
+  if((st.removedMembers || {})[memberName]) return false;
   const gName = normalizeGuildName(targetGuild || selectedGuild || PRIMARY_GUILD);
   if(!gName) return false;
   const map = st.guildMembership || {};
   const rawG = String(map[memberName] || '').trim();
   if(!rawG) return gName === PRIMARY_GUILD;
+  if(isGuildDeleted(rawG)) return false;
   const normG = normalizeGuildName(rawG);
   return normG === gName;
 }
@@ -667,8 +670,8 @@ async function submitGuildRequest(){
     }catch(_){}
   }
 
-  const existing = getAvailableGuilds().map(x => x.toLowerCase());
-  if(existing.includes(gName.toLowerCase())){
+  const activeGuilds = getAvailableGuilds().map(x => x.toLowerCase());
+  if(activeGuilds.includes(gName.toLowerCase())){
     return toast('이미 등록된 길드입니다');
   }
 
@@ -678,15 +681,18 @@ async function submitGuildRequest(){
     return toast('이미 승인 대기 중인 길드 등록 요청입니다');
   }
 
+  const wasRemoved = Boolean((st.removedGuilds || {})[gName]);
+  const reqId = nextMonoTs();
   st.guildRequests.unshift({
-    id: nextMonoTs(),
+    id: reqId,
     guildName: gName,
     applicant: applicant,
     note: note,
+    reRequest: wasRemoved,
     status: 'pending',
     time: Date.now()
   });
-  st.guildRequests = st.guildRequests.slice(0, 100);
+  st.guildRequests = st.guildRequests.slice(0, 150);
 
   try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
   if(db){
@@ -712,7 +718,7 @@ async function approveGuildRequest(reqId){
   if(db) await pullAndMergeServerState();
   st.guildRequests = st.guildRequests || [];
   st.removedGuilds = st.removedGuilds || {};
-  const target = st.guildRequests.find(r => r.id === reqId);
+  const target = st.guildRequests.find(r => String(r.id) === String(reqId));
   if(!target) return toast('요청 내역을 찾을 수 없습니다');
   const gName = String(target.guildName || '').trim();
   if(gName){
@@ -732,7 +738,7 @@ async function rejectGuildRequest(reqId){
   if(role !== 'owner') return toast('고유관리자만 길드 등록을 거절할 수 있습니다');
   if(db) await pullAndMergeServerState();
   st.guildRequests = st.guildRequests || [];
-  const target = st.guildRequests.find(r => r.id === reqId);
+  const target = st.guildRequests.find(r => String(r.id) === String(reqId));
   if(!target) return toast('요청 내역을 찾을 수 없습니다');
   target.status = 'rejected';
   target.processedAt = Date.now();
@@ -777,7 +783,6 @@ async function deleteCustomGuild(guildName){
   st.removedGuilds = st.removedGuilds || {};
   st.removedGuilds[gName] = now;
   st.guilds = (st.guilds || []).filter(g => String(g || '').trim() !== gName);
-  st.guildRequests = (st.guildRequests || []).filter(r => String(r.guildName || '').trim() !== gName);
 
   const removedMemberCount = await purgeGuildMembers(gName, now);
   const curUserGuild = String((st.guildMembership || {})[nick] || selectedGuild || PRIMARY_GUILD).trim();
@@ -897,9 +902,8 @@ function saveLocal(){
 function ensureMemberRegistered(name, guildName){
   if(!name) return;
   const rawG = String(guildName || selectedGuild || PRIMARY_GUILD).trim();
-  const gNorm = normalizeGuildName(rawG);
-  if(rawG && rawG !== PRIMARY_GUILD && !gNorm) return;
-  const finalGuild = gNorm || PRIMARY_GUILD;
+  if(rawG && rawG !== PRIMARY_GUILD && isGuildDeleted(rawG)) return;
+  const gNorm = normalizeGuildName(rawG) || PRIMARY_GUILD;
 
   st.members = st.members || [];
   st.removedMembers = st.removedMembers || {};
@@ -908,7 +912,7 @@ function ensureMemberRegistered(name, guildName){
   st.lastSeen = st.lastSeen || {};
   if(st.removedMembers[name]) delete st.removedMembers[name];
   if(!st.members.includes(name)) st.members.push(name);
-  st.guildMembership[name] = finalGuild;
+  st.guildMembership[name] = gNorm;
   if(myClientIp) st.memberIps[name] = normalizeIp(myClientIp);
   st.lastSeen[name] = Date.now();
 }
@@ -1059,6 +1063,10 @@ function mergeGuildState(target, incoming){
   Object.assign(mergedGuildsMap, a.guildMembership || {}, b.guildMembership || {});
   Object.keys(mergedGuildsMap).forEach(m => {
     const raw = String(mergedGuildsMap[m] || '').trim();
+    if(raw && raw !== PRIMARY_GUILD && isGuildDeleted(raw, mergedRemovedGuilds)){
+      delete mergedGuildsMap[m];
+      return;
+    }
     const norm = normalizeGuildName(raw, mergedRemovedGuilds);
     if(!norm){
       delete mergedGuildsMap[m];
@@ -1071,7 +1079,7 @@ function mergeGuildState(target, incoming){
   const mergedMembers = rawMembers.filter(m => {
     if(m === a.owner || m === b.owner) return true;
     const rawG = String(mergedGuildsMap[m] || '').trim();
-    if(rawG && isGuildDeleted(rawG, mergedRemovedGuilds)) return false;
+    if(rawG && rawG !== PRIMARY_GUILD && isGuildDeleted(rawG, mergedRemovedGuilds)) return false;
     const delAt = mergedRemoved[m] || 0;
     if(!delAt) return true;
     const seenAt = mergedSeen[m] || 0;
@@ -1126,9 +1134,7 @@ function mergeGuildState(target, incoming){
     return [...map.values()].sort((x, y) => (y.id || 0) - (x.id || 0));
   };
 
-  const mergedGuildRequests = mergeById(a.guildRequests, b.guildRequests)
-    .filter(r => !mergedRemovedGuilds[String(r.guildName || '').trim()])
-    .slice(0, 100);
+  const mergedGuildRequests = mergeById(a.guildRequests, b.guildRequests).slice(0, 150);
 
   const mergedBoards = mergeById(a.boards, b.boards).map(item =>
     Object.assign({}, item, {guild: normalizeGuildName(item.guild, mergedRemovedGuilds) || PRIMARY_GUILD})
@@ -1421,15 +1427,17 @@ async function startRealtime(){
       Object.keys(pState).forEach(u => {
         const metas = pState[u] || [];
         const realNick = (metas[0] && metas[0].nick) || u;
+        const metaGuildRaw = metas[0] && metas[0].guild ? String(metas[0].guild).trim() : '';
+        if(metaGuildRaw && metaGuildRaw !== PRIMARY_GUILD && isGuildDeleted(metaGuildRaw)){
+          return;
+        }
         if(realNick){
           st.lastSeen[realNick] = Date.now();
           if(!st.members.includes(realNick)) st.members.push(realNick);
-          if(metas[0] && metas[0].guild){
-            const gNorm = normalizeGuildName(metas[0].guild);
-            if(gNorm){
-              st.guildMembership = st.guildMembership || {};
-              st.guildMembership[realNick] = gNorm;
-            }
+          const gNorm = normalizeGuildName(metaGuildRaw);
+          if(gNorm){
+            st.guildMembership = st.guildMembership || {};
+            st.guildMembership[realNick] = gNorm;
           }
         }
       });
@@ -2678,14 +2686,17 @@ function render(){
       if(guildReqListEl){
         guildReqListEl.innerHTML = gReqs.map(req => {
           const isPending = req.status === 'pending';
+          const reqGuild = String(req.guildName || '').trim();
+          const wasDeleted = isPending && (req.reRequest || Boolean((st.removedGuilds || {})[reqGuild]));
           const statusBadge = req.status === 'approved'
             ? '<span class="badge-done">✅ 등록 완료</span>'
             : (req.status === 'rejected' ? '<span class="red pill">거절됨</span>' : '<span class="badge-req">⏳ 승인 대기</span>');
+          const reReqBadge = wasDeleted ? '<span class="pill" style="background:#4a3319;color:#ffd66e;border:1px solid #8a6328">♻️ 삭제 후 재요청</span>' : '';
           const noteLine = req.note ? '<p class="muted" style="margin:4px 0 0">메모: ' + esc(req.note) + '</p>' : '';
           const actionBtns = isPending
-            ? '<div class="member-actions"><button type="button" class="green" onclick="approveGuildRequest(' + req.id + ')">등록</button><button type="button" class="red" onclick="rejectGuildRequest(' + req.id + ')">거절</button></div>'
+            ? '<div class="member-actions"><button type="button" class="green" onclick="approveGuildRequest(\'' + escAttr(req.id) + '\')">등록</button><button type="button" class="red" onclick="rejectGuildRequest(\'' + escAttr(req.id) + '\')">거절</button></div>'
             : '';
-          return '<div class="item member-item"><div class="member-left"><span class="member-nick">🏰 ' + esc(req.guildName || '길드') + '</span><span class="member-meta">' + statusBadge + '<small class="pill">신청자: ' + esc(req.applicant || '-') + '</small><small class="muted">' + formatFullDateTime(req.time || req.id) + '</small></span>' + noteLine + '</div>' + actionBtns + '</div>';
+          return '<div class="item member-item"><div class="member-left"><span class="member-nick">🏰 ' + esc(reqGuild || '길드') + '</span><span class="member-meta">' + statusBadge + reReqBadge + '<small class="pill">신청자: ' + esc(req.applicant || '-') + '</small><small class="muted">' + formatFullDateTime(req.time || req.id) + '</small></span>' + noteLine + '</div>' + actionBtns + '</div>';
         }).join('') || '<p class="muted" style="margin:0">접수된 길드 등록 요청이 없습니다.</p>';
       }
     }else{

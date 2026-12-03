@@ -749,6 +749,7 @@ async function submitGuildRequest(){
     const wasRemoved = Boolean((st.removedGuilds || {})[gName] || (st.dismissedGuildKeys || {})[gKey]);
     if(st.dismissedGuildKeys && st.dismissedGuildKeys[gKey]) delete st.dismissedGuildKeys[gKey];
     if(st.removedGuilds && st.removedGuilds[gName]) delete st.removedGuilds[gName];
+    if(st.removedGuilds && st.removedGuilds[gKey]) delete st.removedGuilds[gKey];
 
     const reqId = nextMonoTs();
     st.guildRequests.unshift({
@@ -1806,6 +1807,10 @@ async function enter(){
 
     selectedGuild = role === 'owner' ? OWNER_GUILD : (normChoice || PRIMARY_GUILD);
     guildKey = '공통';
+
+    if(selectedGuild !== PRIMARY_GUILD && selectedGuild !== OWNER_GUILD){
+      st.guilds = [...new Set([...getAvailableGuilds(st), selectedGuild])];
+    }
 
     ensureMemberRegistered(nick, selectedGuild);
     st.ownerPw = FIXED_OWNER_PW;

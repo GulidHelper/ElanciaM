@@ -493,6 +493,32 @@ function isOwnerUser(userName, stateObj){
   return Boolean(userName && src.owner && nickKeyNorm(userName) === nickKeyNorm(src.owner));
 }
 
+function getRemovedTimestamp(userName, stateObj){
+  const src = stateObj || st || {};
+  if(!userName) return 0;
+  const rMap = src.removedMembers || {};
+  let delAt = Number(rMap[userName] || 0);
+  const targetKey = nickKeyNorm(userName);
+  Object.keys(rMap).forEach(k => {
+    if(nickKeyNorm(k) === targetKey){
+      delAt = Math.max(delAt, Number(rMap[k] || 0));
+    }
+  });
+  return delAt;
+}
+
+function isMemberRemovedOrKicked(userName, stateObj){
+  const src = stateObj || st || {};
+  if(!userName || isOwnerUser(userName, src)) return false;
+  const delAt = getRemovedTimestamp(userName, src);
+  if(delAt <= 0) return false;
+  const metaMap = src.guildMembershipMeta || {};
+  const seenMap = src.lastSeen || {};
+  const metaTs = Number((metaMap[userName] && metaMap[userName].ts) || 0);
+  const seenTs = Number(seenMap[userName] || 0);
+  return Math.max(metaTs, seenTs) <= delAt;
+}
+
 function isGuildDeleted(guildName, removedMap, dismissedGuildMap, approvedMap){
   const g = String(guildName || '').trim();
   const k = guildKeyNorm(g);
@@ -698,12 +724,7 @@ function isMemberInGuild(memberName, targetGuild){
     return guildKeyNorm(gName) === guildKeyNorm(OWNER_GUILD);
   }
   if(guildKeyNorm(gName) === guildKeyNorm(OWNER_GUILD)) return false;
-  if((st.removedMembers || {})[memberName]){
-    const delAt = Number((st.removedMembers || {})[memberName] || 0);
-    const metaTs = Number(((st.guildMembershipMeta || {})[memberName] && st.guildMembershipMeta[memberName].ts) || 0);
-    const seenAt = Number((st.lastSeen || {})[memberName] || 0);
-    if(Math.max(metaTs, seenAt) <= delAt) return false;
-  }
+  if(isMemberRemovedOrKicked(memberName)) return false;
   const map = st.guildMembership || {};
   const rawG = String(map[memberName] || '').trim();
   if(!rawG) return gName === PRIMARY_GUILD;
@@ -714,7 +735,7 @@ function isMemberInGuild(memberName, targetGuild){
 
 function getScopedMembers(targetGuild){
   const gName = normalizeGuildName(targetGuild || selectedGuild || PRIMARY_GUILD) || PRIMARY_GUILD;
-  const baseList = [...new Set([...(st.members || []), ...(nick && !isOwnerUser(nick) ? [nick] : [])])];
+  const baseList = [...new Set([...(st.members || []), ...(nick && !isOwnerUser(nick) && !isMemberRemovedOrKicked(nick) ? [nick] : [])])];
   return baseList.filter(m => isMemberInGuild(m, gName));
 }
 
@@ -744,6 +765,27 @@ function forceLogoutDeletedGuildUser(guildName, reasonMsg){
   }
 }
 
+function forceLogoutRemovedMember(targetNick, reasonMsg){
+  if(forcingLogout) return true;
+  forcingLogout = true;
+  try{
+    const activeNick = targetNick || nick;
+    clearSession();
+    stopHeartbeat();
+    if(activeNick){
+      if(st.lastSeen && st.lastSeen[activeNick]) delete st.lastSeen[activeNick];
+      if(st.guildMembership && st.guildMembership[activeNick]) delete st.guildMembership[activeNick];
+      if(st.guildMembershipMeta && st.guildMembershipMeta[activeNick]) delete st.guildMembershipMeta[activeNick];
+      if(st.members) st.members = st.members.filter(m => nickKeyNorm(m) !== nickKeyNorm(activeNick));
+    }
+    try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
+    resetUiToLoginScreen(activeNick, PRIMARY_GUILD, reasonMsg || '길드원 목록에서 삭제되어 로그인 화면으로 이동했습니다.');
+    return true;
+  }finally{
+    forcingLogout = false;
+  }
+}
+
 function shouldLogoutDueToGuildDeletion(){
   if(!nick || role === 'owner') return false;
   const curGuildRaw = String((st.guildMembership || {})[nick] || selectedGuild || '').trim();
@@ -751,12 +793,16 @@ function shouldLogoutDueToGuildDeletion(){
   if((curGuildRaw && isGuildDeleted(curGuildRaw)) || (selGuildRaw && isGuildDeleted(selGuildRaw))){
     return curGuildRaw || selGuildRaw;
   }
-  if((st.removedMembers || {})[nick] && !(st.lastSeen || {})[nick]){
-    const delAt = Number((st.removedMembers || {})[nick] || 0);
-    const metaTs = Number(((st.guildMembershipMeta || {})[nick] && st.guildMembershipMeta[nick].ts) || 0);
-    if(metaTs <= delAt) return selGuildRaw || PRIMARY_GUILD;
-  }
   return '';
+}
+
+function shouldForceLogoutMember(){
+  if(!nick || role === 'owner') return false;
+  if(isMemberRemovedOrKicked(nick)) return true;
+  const inMembers = (st.members || []).some(m => nickKeyNorm(m) === nickKeyNorm(nick));
+  const hasGuildEntry = Boolean((st.guildMembership || {})[nick] || (st.guildMembershipMeta || {})[nick]);
+  if(!inMembers && !hasGuildEntry && getRemovedTimestamp(nick) > 0) return true;
+  return false;
 }
 
 async function submitGuildRequest(){
@@ -1004,7 +1050,7 @@ async function deleteCustomGuild(guildName){
     const savedNick = nick;
     clearSession();
     stopHeartbeat();
-    await pushStateToServer();
+    await pushStateToServer(gName);
     resetUiToLoginScreen(savedNick, PRIMARY_GUILD, "'" + gName + "' 길드가 삭제되어 즉시 로그아웃되었습니다.");
     return;
   }
@@ -1075,6 +1121,9 @@ function forceOneTimeLogoutOnOpRevoked(){
 
 function syncCurrentUserRole(notifyOnDemote){
   if(!nick){ role = 'member'; token = ''; return false; }
+  if(shouldForceLogoutMember()){
+    return forceLogoutRemovedMember(nick, '길드원 목록에서 삭제되어 로그인 화면으로 복귀했습니다.');
+  }
   const deletedGuildName = shouldLogoutDueToGuildDeletion();
   if(deletedGuildName){
     return forceLogoutDeletedGuildUser(deletedGuildName, "'" + deletedGuildName + "' 길드가 삭제되어 즉시 로그아웃되었습니다.");
@@ -1120,9 +1169,12 @@ function saveLocal(){
   render();
 }
 
-function ensureMemberRegistered(name, guildName){
+function ensureMemberRegistered(name, guildName, isFreshLogin){
   if(!name) return;
   const isOwnerNow = (role === 'owner' && name === nick) || isOwnerUser(name);
+  if(!isOwnerNow && !isFreshLogin && isMemberRemovedOrKicked(name)){
+    return;
+  }
   const rawG = isOwnerNow ? OWNER_GUILD : String(guildName || selectedGuild || '').trim();
   if(!isOwnerNow){
     if(!rawG || guildKeyNorm(rawG) === guildKeyNorm(OWNER_GUILD)) return;
@@ -1142,7 +1194,12 @@ function ensureMemberRegistered(name, guildName){
   st.guildMembershipMeta = st.guildMembershipMeta || {};
   st.memberIps = st.memberIps || {};
   st.lastSeen = st.lastSeen || {};
-  if(st.removedMembers[name]) delete st.removedMembers[name];
+  if(isFreshLogin || isOwnerNow){
+    if(st.removedMembers[name]) delete st.removedMembers[name];
+    Object.keys(st.removedMembers).forEach(k => {
+      if(nickKeyNorm(k) === nickKeyNorm(name)) delete st.removedMembers[k];
+    });
+  }
   if(!st.members.includes(name)) st.members.push(name);
   st.guildMembership[name] = gNorm;
   const prevMetaTs = Number((st.guildMembershipMeta[name] && st.guildMembershipMeta[name].ts) || 0);
@@ -1158,17 +1215,18 @@ function getOnlineMembers(){
   const presenceNicks = new Set();
   Object.keys(pState).forEach(u => {
     const metas = pState[u] || [];
-    const realNick = (metas[0] && metas[0].nick) || u;
-    if(realNick) presenceNicks.add(String(realNick).trim());
+    const realNick = String((metas[0] && metas[0].nick) || u || '').trim();
+    if(realNick && !isMemberRemovedOrKicked(realNick)) presenceNicks.add(realNick);
   });
   const baseList = [...new Set([
     ...(st.members || []),
     ...Object.keys(seenMap),
     ...presenceNicks,
-    ...(nick ? [nick] : [])
+    ...(nick && !isMemberRemovedOrKicked(nick) ? [nick] : [])
   ])].filter(n => {
     if(!n) return false;
     if(isOwnerUser(n)) return true;
+    if(isMemberRemovedOrKicked(n)) return false;
     const gLabel = getEffectiveGuildLabel(n, PRIMARY_GUILD);
     return gLabel !== '삭제된 길드';
   });
@@ -1178,7 +1236,7 @@ function getOnlineMembers(){
     : baseList.filter(m => isMemberInGuild(m, selectedGuild));
 
   return scoped.filter(n =>
-    (n === nick && !!nick) ||
+    (n === nick && !!nick && !isMemberRemovedOrKicked(n)) ||
     presenceNicks.has(n) ||
     (seenMap[n] && (now - Number(seenMap[n])) <= ONLINE_WINDOW_MS)
   );
@@ -1315,22 +1373,22 @@ function mergeGuildState(target, incoming){
   const mergedMemberIps = Object.assign({}, a.memberIps || {}, b.memberIps || {});
   const mergedRemoved = Object.assign({}, a.removedMembers || {});
   Object.keys(b.removedMembers || {}).forEach(k => {
-    mergedRemoved[k] = Math.max(mergedRemoved[k] || 0, b.removedMembers[k] || 0);
+    mergedRemoved[k] = Math.max(Number(mergedRemoved[k] || 0), Number(b.removedMembers[k] || 0));
   });
 
   const mergedRevoked = Object.assign({}, a.revokedOperators || {});
   Object.keys(b.revokedOperators || {}).forEach(k => {
-    mergedRevoked[k] = Math.max(mergedRevoked[k] || 0, b.revokedOperators[k] || 0);
+    mergedRevoked[k] = Math.max(Number(mergedRevoked[k] || 0), Number(b.revokedOperators[k] || 0));
   });
 
   const mergedGranted = Object.assign({}, a.operatorGrantedAt || {});
   Object.keys(b.operatorGrantedAt || {}).forEach(k => {
-    mergedGranted[k] = Math.max(mergedGranted[k] || 0, b.operatorGrantedAt[k] || 0);
+    mergedGranted[k] = Math.max(Number(mergedGranted[k] || 0), Number(b.operatorGrantedAt[k] || 0));
   });
 
   const mergedPwReset = Object.assign({}, a.passwordResetAt || {});
   Object.keys(b.passwordResetAt || {}).forEach(k => {
-    mergedPwReset[k] = Math.max(mergedPwReset[k] || 0, b.passwordResetAt[k] || 0);
+    mergedPwReset[k] = Math.max(Number(mergedPwReset[k] || 0), Number(b.passwordResetAt[k] || 0));
   });
 
   const mergedSeen = Object.assign({}, a.lastSeen || {});
@@ -1381,6 +1439,12 @@ function mergeGuildState(target, incoming){
       pickTs = Number(mergedSeen[m] || 0);
     }
 
+    const delAt = getRemovedTimestamp(m, {removedMembers: mergedRemoved});
+    if(delAt > 0 && Math.max(pickTs, Number(mergedSeen[m] || 0)) <= delAt){
+      delete mergedSeen[m];
+      return;
+    }
+
     const raw = String(pickGuild || '').trim();
     if(raw && guildKeyNorm(raw) !== guildKeyNorm(PRIMARY_GUILD) && isGuildDeleted(raw, mergedRemovedGuilds, mergedDismissedGuildKeys, mergedApprovedAt)){
       const guildDelTs = Math.max(
@@ -1413,10 +1477,10 @@ function mergeGuildState(target, incoming){
     if(resolvedOwner && nickKeyNorm(m) === nickKeyNorm(resolvedOwner)) return true;
     const rawG = String(mergedGuildsMap[m] || '').trim();
     if(rawG && guildKeyNorm(rawG) !== guildKeyNorm(PRIMARY_GUILD) && isGuildDeleted(rawG, mergedRemovedGuilds, mergedDismissedGuildKeys, mergedApprovedAt)) return false;
-    const delAt = mergedRemoved[m] || 0;
+    const delAt = getRemovedTimestamp(m, {removedMembers: mergedRemoved});
     if(!delAt) return true;
-    const seenAt = mergedSeen[m] || 0;
-    const metaTs = (mergedMembershipMeta[m] && mergedMembershipMeta[m].ts) || 0;
+    const seenAt = Number(mergedSeen[m] || 0);
+    const metaTs = Number((mergedMembershipMeta[m] && mergedMembershipMeta[m].ts) || 0);
     return Math.max(seenAt, metaTs) > delAt;
   });
 
@@ -1584,7 +1648,7 @@ function ensureRealtimeStateSubscription(){
           toast('새 관리자 공지: ' + latest.title);
         }
         st = mergeGuildState(st, incoming);
-        if(nick) ensureMemberRegistered(nick, selectedGuild);
+        if(nick) ensureMemberRegistered(nick, selectedGuild, false);
         renderGuildOptions(selectedGuild);
         try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
         if(nick){
@@ -1675,12 +1739,17 @@ async function restoreSessionIfExists(){
     if(db) await pullAndMergeServerState();
     if(!nick) return;
 
+    if(role !== 'owner' && isMemberRemovedOrKicked(nick)){
+      forceLogoutRemovedMember(nick, '길드원 목록에서 삭제되어 로그인 화면으로 복귀했습니다.');
+      return;
+    }
+
     if(role !== 'owner' && isGuildDeleted(selectedGuild)){
       forceLogoutDeletedGuildUser(selectedGuild, "'" + selectedGuild + "' 길드가 삭제되어 즉시 로그아웃되었습니다.");
       return;
     }
 
-    ensureMemberRegistered(nick, selectedGuild);
+    ensureMemberRegistered(nick, selectedGuild, false);
     if(syncCurrentUserRole(true)) return;
     applyLoggedInUI();
     render();
@@ -1688,6 +1757,10 @@ async function restoreSessionIfExists(){
     if(getBannedIpInfo(myClientIp)){
       clearSession();
       resetUiToLoginScreen(nick, PRIMARY_GUILD, '차단(벤)된 IP입니다.');
+      return;
+    }
+    if(shouldForceLogoutMember()){
+      forceLogoutRemovedMember(nick, '길드원 목록에서 삭제되어 로그인 화면으로 복귀했습니다.');
       return;
     }
     const deletedGuildName = shouldLogoutDueToGuildDeletion();
@@ -1708,7 +1781,7 @@ async function restoreSessionIfExists(){
       }
       if(!token) token = 'local-op';
     }
-    ensureMemberRegistered(nick, selectedGuild);
+    ensureMemberRegistered(nick, selectedGuild, false);
     saveLocal();
     if(!nick) return;
     saveSession();
@@ -1730,7 +1803,11 @@ function startHeartbeat(){
       leave();
       return;
     }
-    ensureMemberRegistered(nick, selectedGuild);
+    if(shouldForceLogoutMember()){
+      forceLogoutRemovedMember(nick, '길드원 목록에서 삭제되어 로그인 화면으로 복귀했습니다.');
+      return;
+    }
+    ensureMemberRegistered(nick, selectedGuild, false);
     if(presenceChannel && typeof presenceChannel.track === 'function'){
       try{
         await presenceChannel.track({
@@ -1744,13 +1821,17 @@ function startHeartbeat(){
       await pullAndMergeServerState();
       if(!nick) return;
     }
+    if(shouldForceLogoutMember()){
+      forceLogoutRemovedMember(nick, '길드원 목록에서 삭제되어 로그인 화면으로 복귀했습니다.');
+      return;
+    }
     const deletedGuildName = shouldLogoutDueToGuildDeletion();
     if(deletedGuildName){
       forceLogoutDeletedGuildUser(deletedGuildName, "'" + deletedGuildName + "' 길드가 삭제되어 즉시 로그아웃되었습니다.");
       return;
     }
     if(syncCurrentUserRole(true)) return;
-    ensureMemberRegistered(nick, selectedGuild);
+    ensureMemberRegistered(nick, selectedGuild, false);
     saveSession();
     if(db){
       try{await db.from('guild_state').upsert({guild_key: guildKey, data: st});}catch(_){}
@@ -1772,7 +1853,23 @@ function ensureBroadcastChannel(){
   if(!db || broadcastChannel) return;
   try{
     broadcastChannel = db.channel('guild-sync-' + guildKey);
-    broadcastChannel.on('broadcast', {event:'guild_deleted'}, ({payload}) => {
+    broadcastChannel.on('broadcast', {event:'member_removed'}, ({payload}) => {
+      const removedNick = (payload && payload.nick) || '';
+      const removedAt = Number((payload && payload.removedAt) || Date.now());
+      if(removedNick){
+        st.removedMembers = st.removedMembers || {};
+        st.removedMembers[removedNick] = Math.max(Number(st.removedMembers[removedNick] || 0), removedAt);
+        st.members = (st.members || []).filter(m => nickKeyNorm(m) !== nickKeyNorm(removedNick));
+        if(st.lastSeen && st.lastSeen[removedNick]) delete st.lastSeen[removedNick];
+        if(st.guildMembership && st.guildMembership[removedNick]) delete st.guildMembership[removedNick];
+        if(st.guildMembershipMeta && st.guildMembershipMeta[removedNick]) delete st.guildMembershipMeta[removedNick];
+      }
+      if(nick && role !== 'owner' && removedNick && nickKeyNorm(nick) === nickKeyNorm(removedNick)){
+        forceLogoutRemovedMember(nick, '길드원 목록에서 삭제되어 로그인 화면으로 복귀했습니다.');
+        return;
+      }
+      if(nick) render();
+    }).on('broadcast', {event:'guild_deleted'}, ({payload}) => {
       const delName = (payload && payload.guildName) || '';
       if(nick && role !== 'owner' && guildKeyNorm(selectedGuild) === guildKeyNorm(delName)){
         if(st.removedGuilds && delName) st.removedGuilds[delName] = Date.now();
@@ -1782,7 +1879,7 @@ function ensureBroadcastChannel(){
     }).on('broadcast', {event:'state_update'}, ({payload}) => {
       if(payload && payload.data){
         st = mergeGuildState(st, payload.data);
-        if(nick) ensureMemberRegistered(nick, selectedGuild);
+        if(nick) ensureMemberRegistered(nick, selectedGuild, false);
         renderGuildOptions(selectedGuild);
         if(nick && syncCurrentUserRole(true)) return;
         try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
@@ -1812,7 +1909,7 @@ async function pullAndMergeServerState(){
     }
     if(resp.data && resp.data.data){
       st = mergeGuildState(st, resp.data.data);
-      if(nick) ensureMemberRegistered(nick, selectedGuild);
+      if(nick) ensureMemberRegistered(nick, selectedGuild, false);
       renderGuildOptions(selectedGuild);
       try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
       if(nick){
@@ -1840,6 +1937,10 @@ async function startRealtime(){
     if(presenceChannel){ try{db.removeChannel(presenceChannel);}catch(_){} presenceChannel = null; }
     presenceChannel = db.channel('guild-presence-' + guildKey, {config:{presence:{key:nick}}});
     const syncPresenceToState = () => {
+      if(nick && role !== 'owner' && shouldForceLogoutMember()){
+        forceLogoutRemovedMember(nick, '길드원 목록에서 삭제되어 로그인 화면으로 복귀했습니다.');
+        return;
+      }
       const pState = presenceChannel.presenceState() || {};
       st.lastSeen = st.lastSeen || {};
       st.members = st.members || [];
@@ -1849,30 +1950,28 @@ async function startRealtime(){
         const metas = pState[u] || [];
         const realNick = String((metas[0] && metas[0].nick) || u || '').trim();
         const metaGuildRaw = metas[0] && metas[0].guild ? String(metas[0].guild).trim() : '';
+        if(!realNick || isMemberRemovedOrKicked(realNick)) return;
         if(!isOwnerUser(realNick) && metaGuildRaw && guildKeyNorm(metaGuildRaw) !== guildKeyNorm(PRIMARY_GUILD) && isGuildDeleted(metaGuildRaw)){
           return;
         }
-        if(realNick){
-          const seenTs = Number((metas[0] && metas[0].at) || Date.now());
-          st.lastSeen[realNick] = Math.max(Number(st.lastSeen[realNick] || 0), seenTs);
-          if(st.removedMembers && st.removedMembers[realNick]) delete st.removedMembers[realNick];
-          if(!st.members.includes(realNick)) st.members.push(realNick);
-          if(isOwnerUser(realNick)){
-            st.guildMembership[realNick] = OWNER_GUILD;
-          }else{
-            const gNorm = normalizeGuildName(metaGuildRaw);
-            if(gNorm && guildKeyNorm(gNorm) !== guildKeyNorm(OWNER_GUILD)){
-              const prevTs = Number((st.guildMembershipMeta[realNick] && st.guildMembershipMeta[realNick].ts) || 0);
-              if(seenTs >= prevTs){
-                st.guildMembership[realNick] = gNorm;
-                st.guildMembershipMeta[realNick] = {guild:gNorm, ts:Math.max(seenTs, prevTs)};
-              }
+        const seenTs = Number((metas[0] && metas[0].at) || Date.now());
+        st.lastSeen[realNick] = Math.max(Number(st.lastSeen[realNick] || 0), seenTs);
+        if(!st.members.includes(realNick)) st.members.push(realNick);
+        if(isOwnerUser(realNick)){
+          st.guildMembership[realNick] = OWNER_GUILD;
+        }else{
+          const gNorm = normalizeGuildName(metaGuildRaw);
+          if(gNorm && guildKeyNorm(gNorm) !== guildKeyNorm(OWNER_GUILD)){
+            const prevTs = Number((st.guildMembershipMeta[realNick] && st.guildMembershipMeta[realNick].ts) || 0);
+            if(seenTs >= prevTs){
+              st.guildMembership[realNick] = gNorm;
+              st.guildMembershipMeta[realNick] = {guild:gNorm, ts:Math.max(seenTs, prevTs)};
             }
           }
         }
       });
       if(nick){
-        ensureMemberRegistered(nick, selectedGuild);
+        ensureMemberRegistered(nick, selectedGuild, false);
       }
       saveLocal();
     };
@@ -2008,7 +2107,7 @@ async function enter(){
       st.guilds = [...new Set([...getAvailableGuilds(st), selectedGuild])];
     }
 
-    ensureMemberRegistered(nick, selectedGuild);
+    ensureMemberRegistered(nick, selectedGuild, true);
     st.ownerPw = FIXED_OWNER_PW;
     saveLocal();
     saveSession();
@@ -2068,11 +2167,14 @@ async function authOwner(){
   toast('고유관리자 인증 완료 (소속: ' + OWNER_GUILD + ')');
 }
 
-async function pushStateToServer(deletedGuildName){
+async function pushStateToServer(deletedGuildName, removedMemberInfo){
   if(!db) return;
   ensureBroadcastChannel();
   try{
     if(broadcastChannel){
+      if(removedMemberInfo && removedMemberInfo.nick){
+        try{await broadcastChannel.send({type:'broadcast', event:'member_removed', payload:removedMemberInfo});}catch(_){}
+      }
       if(deletedGuildName){
         try{await broadcastChannel.send({type:'broadcast', event:'guild_deleted', payload:{guildName:deletedGuildName}});}catch(_){}
       }
@@ -2427,7 +2529,7 @@ async function resetUserPassword(n){
   if(!(await verifyAdminAction())) return toast('관리자 권한이 필요합니다');
   if(isOwnerUser(n)) return toast('고유관리자 비밀번호는 초기화할 수 없습니다');
   if(!confirm(n + ' 님의 비밀번호를 초기화할까요? 다시 로그인할 때 새 비밀번호를 설정할 수 있습니다.')) return;
-  const now = Date.now() + 1;
+  const now = nextMonoTs();
   st.passwordResetAt = st.passwordResetAt || {};
   st.passwordResetAt[n] = now;
   st.memberPws = st.memberPws || {};
@@ -2445,13 +2547,18 @@ async function resetUserPassword(n){
 }
 
 async function deleteMemberRecord(n, ts){
-  const now = ts || nextMonoTs();
+  const now = Math.max(Number(ts || 0), nextMonoTs());
   st.removedMembers = st.removedMembers || {};
-  st.removedMembers[n] = Math.max(st.removedMembers[n] || 0, now);
+  st.removedMembers[n] = Math.max(Number(st.removedMembers[n] || 0), now);
+  Object.keys(st.removedMembers).forEach(k => {
+    if(nickKeyNorm(k) === nickKeyNorm(n)){
+      st.removedMembers[k] = Math.max(Number(st.removedMembers[k] || 0), now);
+    }
+  });
   st.revokedOperators = st.revokedOperators || {};
-  st.revokedOperators[n] = Math.max(st.revokedOperators[n] || 0, now);
-  st.members = (st.members || []).filter(x => x !== n);
-  st.admins = (st.admins || []).filter(x => x !== n);
+  st.revokedOperators[n] = Math.max(Number(st.revokedOperators[n] || 0), now);
+  st.members = (st.members || []).filter(x => nickKeyNorm(x) !== nickKeyNorm(n));
+  st.admins = (st.admins || []).filter(x => nickKeyNorm(x) !== nickKeyNorm(n));
   if(st.adminPws) delete st.adminPws[n];
   if(st.memberPws) delete st.memberPws[n];
   if(st.lastSeen) delete st.lastSeen[n];
@@ -2463,8 +2570,9 @@ async function deleteMemberRecord(n, ts){
     if(m[n]) m[n] = {joined:false, ts:now};
     return Object.assign({}, b, {participantMeta:m, participants:participantsFromMeta(m)});
   });
-  raidSet = raidSet.filter(x => x !== n);
-  lootSet = lootSet.filter(x => x !== n);
+  raidSet = raidSet.filter(x => nickKeyNorm(x) !== nickKeyNorm(n));
+  lootSet = lootSet.filter(x => nickKeyNorm(x) !== nickKeyNorm(n));
+  return now;
 }
 
 async function banUser(n){
@@ -2474,11 +2582,12 @@ async function banUser(n){
   if(!targetIp) return toast(n + ' 님의 접속 IP 기록이 없습니다.');
   const reason = (prompt(n + ' 님의 IP (' + targetIp + ') 를 벤하고 닉네임을 삭제할까요? 사유 (선택):', '') || '').trim();
   if(!confirm(n + ' 님을 삭제하고 IP (' + targetIp + ') 를 차단(벤)하시겠습니까?')) return;
-  const now = Date.now() + 1;
+  const now = nextMonoTs();
   st.bannedIps = st.bannedIps || {};
   st.bannedIps[targetIp] = {active:true, reason:reason || '악성 행위 IP 차단', targetNick:n, by:nick, bannedAt:now};
-  await deleteMemberRecord(n, now);
-  await writeState();
+  const removedAt = await deleteMemberRecord(n, now);
+  saveLocal();
+  await pushStateToServer(null, {nick:n, removedAt:removedAt});
   render();
   toast(n + ' 님 삭제 및 IP (' + targetIp + ') 차단 완료');
 }
@@ -2487,7 +2596,7 @@ async function unbanIp(ip){
   if(!(await verifyAdminAction())) return toast('고유관리자 또는 운영자 권한이 필요합니다');
   const norm = normalizeIp(ip);
   if(!norm || !confirm('IP (' + norm + ') 차단을 해제할까요?')) return;
-  const now = Date.now() + 1;
+  const now = nextMonoTs();
   st.bannedIps = st.bannedIps || {};
   st.bannedIps[norm] = {active:false, unbannedAt:now, by:nick};
   await writeState();
@@ -2501,14 +2610,20 @@ async function banIpByInput(){
   const targetIp = normalizeIp(inp && inp.value);
   if(!targetIp) return toast('차단할 IP 주소를 입력하세요');
   const reason = (prompt('IP (' + targetIp + ') 차단 사유 (선택):', '') || '').trim();
-  const now = Date.now() + 1;
+  const now = nextMonoTs();
   st.bannedIps = st.bannedIps || {};
   st.bannedIps[targetIp] = {active:true, reason:reason || '악성 행위 IP 차단', targetNick:'', by:nick, bannedAt:now};
   const matched = Object.entries(st.memberIps || {}).filter(([, mIp]) => normalizeIp(mIp) === targetIp).map(([mNick]) => mNick);
+  let lastRemovedNick = '';
+  let lastRemovedAt = now;
   for(const mNick of matched){
-    if(!isOwnerUser(mNick)) await deleteMemberRecord(mNick, now);
+    if(!isOwnerUser(mNick)){
+      lastRemovedAt = await deleteMemberRecord(mNick, now);
+      lastRemovedNick = mNick;
+    }
   }
-  await writeState();
+  saveLocal();
+  await pushStateToServer(null, lastRemovedNick ? {nick:lastRemovedNick, removedAt:lastRemovedAt} : null);
   inp.value = '';
   render();
   toast('IP (' + targetIp + ') 차단 완료');
@@ -2518,8 +2633,9 @@ async function removeMember(n){
   if(!(await verifyAdminAction())) return toast('고유관리자 또는 운영자 권한이 필요합니다');
   if(isOwnerUser(n)) return toast('고유관리자는 삭제할 수 없습니다');
   if(confirm(n + ' 님의 정보를 삭제할까요?')){
-    await deleteMemberRecord(n, Date.now());
-    await writeState();
+    const removedAt = await deleteMemberRecord(n, nextMonoTs());
+    saveLocal();
+    await pushStateToServer(null, {nick:n, removedAt:removedAt});
     toast(n + ' 님의 정보가 삭제되었습니다');
   }
 }
@@ -2533,7 +2649,7 @@ async function setAdmin(n, enable){
   if(enable){
     const admPw = prompt(n + ' 운영자에게 부여할 로그인 비밀번호 (4자 이상):');
     if(!admPw || admPw.length < 4) return toast('운영자 비밀번호를 4자 이상 입력하세요');
-    const now = Date.now() + 1;
+    const now = nextMonoTs();
     st.operatorGrantedAt[n] = now;
     delete st.revokedOperators[n];
     st.admins = [...new Set([...(st.admins || []), n])];
@@ -2541,7 +2657,7 @@ async function setAdmin(n, enable){
     await writeState();
     toast(n + ' 님이 운영자로 지정되었습니다');
   }else{
-    const now = Date.now() + 1;
+    const now = nextMonoTs();
     st.revokedOperators[n] = now;
     delete st.operatorGrantedAt[n];
     st.admins = (st.admins || []).filter(x => x !== n);
@@ -2997,7 +3113,7 @@ function render(){
   if(dateEl) dateEl.textContent = formatFullDateTime(Date.now());
   const countEl = document.getElementById('count');
   if(countEl){
-    const allActiveMembers = [...new Set([...(st.members || []), ...Object.keys(st.guildMembership || {}), ...(st.owner ? [st.owner] : [])])].filter(m => m && (isOwnerUser(m) || getEffectiveGuildLabel(m, PRIMARY_GUILD) !== '삭제된 길드'));
+    const allActiveMembers = [...new Set([...(st.members || []), ...Object.keys(st.guildMembership || {}), ...(st.owner ? [st.owner] : [])])].filter(m => m && (isOwnerUser(m) || (!isMemberRemovedOrKicked(m) && getEffectiveGuildLabel(m, PRIMARY_GUILD) !== '삭제된 길드')));
     countEl.textContent = isOwner ? (allActiveMembers.length + '명 (전체)') : (scopedMembers.length + '명');
   }
 
@@ -3078,6 +3194,7 @@ function render(){
       ])].filter(m => {
         if(!m) return false;
         if(isOwnerUser(m)) return true;
+        if(isMemberRemovedOrKicked(m)) return false;
         const mG = getEffectiveGuildLabel(m, PRIMARY_GUILD);
         return mG !== '삭제된 길드';
       });
@@ -3113,7 +3230,7 @@ function render(){
 
   const adminManageEl = document.getElementById('adminManage');
   if(adminManageEl){
-    const opCandidates = (isOwner ? (st.members || []) : scopedMembers).filter(n => !isOwnerUser(n) && getEffectiveGuildLabel(n, PRIMARY_GUILD) !== '삭제된 길드');
+    const opCandidates = (isOwner ? (st.members || []) : scopedMembers).filter(n => !isOwnerUser(n) && !isMemberRemovedOrKicked(n) && getEffectiveGuildLabel(n, PRIMARY_GUILD) !== '삭제된 길드');
     adminManageEl.innerHTML = isOwner
       ? (opCandidates.map(n => {
           const isOp = isUserActiveOperator(n);
@@ -3244,13 +3361,17 @@ document.addEventListener('visibilitychange', () => {
     if(db){
       pullAndMergeServerState().then(() => {
         if(!nick) return;
+        if(shouldForceLogoutMember()){
+          forceLogoutRemovedMember(nick, '길드원 목록에서 삭제되어 로그인 화면으로 복귀했습니다.');
+          return;
+        }
         const deletedGuildName = shouldLogoutDueToGuildDeletion();
         if(deletedGuildName){
           forceLogoutDeletedGuildUser(deletedGuildName, "'" + deletedGuildName + "' 길드가 삭제되어 즉시 로그아웃되었습니다.");
           return;
         }
         renderGuildOptions(selectedGuild);
-        ensureMemberRegistered(nick, selectedGuild);
+        ensureMemberRegistered(nick, selectedGuild, false);
         return pushStateToServer().then(() => render());
       });
     }

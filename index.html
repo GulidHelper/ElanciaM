@@ -350,7 +350,7 @@ function formatFullDateTime(ts){
   const pad=n=>String(n).padStart(2,'0');
   return `${d.getFullYear()}년 ${pad(d.getMonth()+1)}월 ${pad(d.getDate())}일 ${pad(d.getHours())}시 ${pad(d.getMinutes())}분 ${pad(d.getSeconds())}초`;
 }
-let db=null,st={members:[],bannedIps:{},memberIps:{},removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:cloneDefaultBosses(),bossLogs:[],notices:[],boards:[],requests:[],chats:[],history:[],quickLootHistory:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW},nick='',token='',role='member',myClientIp='',lootSet=[],raidSet=[],lastNotice=0,spinBusy=false,ladderBusy=false,guildKey='공통',selectedGuild='폭군',entering=false,presenceChannel=null,heartbeatTimer=null,serverResetDone=false;
+let db=null,st={members:[],bannedIps:{},memberIps:{},removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:cloneDefaultBosses(),bossLogs:[],notices:[],boards:[],requests:[],chats:[],history:[],quickLootHistory:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW},nick='',token='',role='member',myClientIp='',lootSet=[],raidSet=[],lastNotice=0,spinBusy=false,ladderBusy=false,guildKey='공통',selectedGuild='폭군',entering=false,presenceChannel=null,heartbeatTimer=null,serverResetDone=false,forcingLogout=false;
 
 let _monoTs=0;
 function nextMonoTs(){
@@ -427,7 +427,41 @@ function isUserActiveOperator(userName){
   const inAdmins=(st.admins||[]).includes(userName);
   const revAt=Number((st.revokedOperators||{})[userName]||0);
   const grAt=Number((st.operatorGrantedAt||{})[userName]||0);
-  return inAdmins && grAt >= revAt;
+  return inAdmins && grAt > revAt;
+}
+
+function forceOneTimeLogoutOnOpRevoked(){
+  if(forcingLogout||!nick)return false;
+  forcingLogout=true;
+  try{
+    const savedNick=nick;
+    const savedGuild=selectedGuild||'폭군';
+    clearSession();
+    stopHeartbeat();
+    if(savedNick&&st.lastSeen&&st.lastSeen[savedNick]){delete st.lastSeen[savedNick];}
+    try{localStorage.setItem(cacheKey(),JSON.stringify(st));}catch(_){}
+    if(db){
+      db.from('guild_state').upsert({guild_key:guildKey,data:st}).catch(()=>{});
+    }
+    nick='';
+    token='';
+    role='member';
+    const lp=document.getElementById('loginPw');
+    if(lp)lp.value='';
+    const roleSel=document.getElementById('loginRoleType');
+    if(roleSel){roleSel.value='member';toggleLoginPw();}
+    const nickInp=document.getElementById('nick');
+    if(nickInp)nickInp.value=savedNick;
+    const gSel=document.getElementById('guildChoice');
+    if(gSel)gSel.value=savedGuild;
+    document.getElementById('app').classList.add('hide');
+    document.getElementById('login').classList.remove('hide');
+    syncOwnerSetupBox();
+    toast('ℹ️ 운영자 권한이 해제되어 자동 로그아웃되었습니다. 다시 로그인해 주세요.');
+    return true;
+  }finally{
+    forcingLogout=false;
+  }
 }
 
 function syncCurrentUserRole(notifyOnDemote=false){
@@ -442,16 +476,15 @@ function syncCurrentUserRole(notifyOnDemote=false){
     if(!isUserActiveOperator(nick)){
       role='member';
       token='';
+      if(notifyOnDemote){
+        return forceOneTimeLogoutOnOpRevoked();
+      }
+      clearSession();
     }
   }else{
     if(isUserActiveOperator(nick) && token==='local-op'){
       role='operator';
     }
-  }
-  if(prevRole==='operator' && role!=='operator'){
-    saveSession();
-    if(notifyOnDemote)toast('ℹ️ 운영자 권한이 해제되어 일반 길드원 등급으로 변경되었습니다.');
-    return true;
   }
   if(prevRole!==role){
     saveSession();
@@ -462,7 +495,7 @@ function syncCurrentUserRole(notifyOnDemote=false){
 
 function saveLocal(){
   try{localStorage.setItem(cacheKey(),JSON.stringify(st))}catch(_){}
-  syncCurrentUserRole(false);
+  if(syncCurrentUserRole(true))return;
   render();
 }
 function syncOwnerSetupBox(){}
@@ -803,8 +836,11 @@ async function restoreSessionIfExists(){
       if(st.owner&&st.owner!==nick){role='member';token='';}
       else if(!token)token='local-owner';
     }else if(role==='operator'){
-      if(!isUserActiveOperator(nick)){role='member';token='';}
-      else if(!token)token='local-op';
+      if(!isUserActiveOperator(nick)){
+        forceOneTimeLogoutOnOpRevoked();
+        return;
+      }
+      if(!token)token='local-op';
     }
     ensureMemberRegistered(nick,selectedGuild);
     saveLocal();
@@ -829,10 +865,13 @@ function startHeartbeat(){
       leave();
       return;
     }
+    if(db){
+      await pullAndMergeServerState();
+      if(!nick)return;
+    }
     ensureMemberRegistered(nick,selectedGuild);
     saveSession();
     if(db){
-      await pullAndMergeServerState();
       try{await db.from('guild_state').upsert({guild_key:guildKey,data:st})}catch(_){}
     }else{
       saveLocal();
@@ -855,7 +894,7 @@ function ensureBroadcastChannel(){
     broadcastChannel.on('broadcast',{event:'state_update'},({payload})=>{
       if(payload&&payload.data){
         st=mergeGuildState(st,payload.data);
-        syncCurrentUserRole(true);
+        if(syncCurrentUserRole(true))return;
         saveLocal();
         const el=document.getElementById('syncStatus');
         if(el&&el.textContent.startsWith('⚠️'))el.textContent='● 브로드캐스트 동기화';
@@ -881,8 +920,8 @@ async function pullAndMergeServerState(){
     }
     if(data&&data.data){
       st=mergeGuildState(st,data.data);
+      if(syncCurrentUserRole(true))return;
       if(nick)ensureMemberRegistered(nick,selectedGuild);
-      syncCurrentUserRole(true);
       saveLocal();
     }
   }catch(e){
@@ -894,6 +933,7 @@ async function startRealtime(){
   if(!db)return;
   try{
     await pullAndMergeServerState();
+    if(!nick)return;
     document.getElementById('syncStatus').textContent='● 서버 연결';
     render();
     if(presenceChannel){try{db.removeChannel(presenceChannel)}catch(_){}presenceChannel=null;}
@@ -938,8 +978,8 @@ async function startRealtime(){
           if(typeof Notification!=='undefined'&&Notification.permission==='granted')new Notification(guildKey+' 공지',{body:latest.title+' · '+latest.body});
         }
         st=mergeGuildState(st,incoming);
+        if(syncCurrentUserRole(true))return;
         if(nick)ensureMemberRegistered(nick,selectedGuild);
-        syncCurrentUserRole(true);
         saveLocal();
         syncOwnerSetupBox();
       }
@@ -1152,7 +1192,7 @@ function leave(){
   document.getElementById('login').classList.remove('hide');
   syncOwnerSetupBox();
 }
-function show(id,btn){syncCurrentUserRole(true);document.querySelectorAll('.page').forEach(x=>x.classList.remove('on'));document.getElementById(id).classList.add('on');document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));btn?.classList.add('active');render()}
+function show(id,btn){if(syncCurrentUserRole(true))return;document.querySelectorAll('.page').forEach(x=>x.classList.remove('on'));document.getElementById(id).classList.add('on');document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));btn?.classList.add('active');render()}
 function showBoard(id,btn){document.querySelectorAll('#notice .subpage').forEach(x=>x.classList.remove('on'));document.getElementById(id).classList.add('on');document.querySelectorAll('#notice .subtabs button').forEach(x=>{x.classList.remove('active');x.classList.add('secondary')});btn?.classList.remove('secondary');btn?.classList.add('active');render()}
 function showLootMode(id,btn){document.querySelectorAll('#loot .subpage').forEach(x=>x.classList.remove('on'));document.getElementById(id).classList.add('on');document.querySelectorAll('#loot .subtabs button').forEach(x=>{x.classList.remove('active');x.classList.add('secondary')});btn?.classList.remove('secondary');btn?.classList.add('active');render()}
 function roleLabel(){
@@ -1251,6 +1291,7 @@ async function toggleMyBossJoin(id,bossName){
 
   if(db){
     await pullAndMergeServerState();
+    if(!nick)return;
     let refreshed=(st.bosses||[]).find(x=>String(x.id)===String(b.id))||(bossName?(st.bosses||[]).find(x=>String(x.name||'').trim()===String(bossName).trim()):null);
     if(refreshed){
       const rMeta=getNormalizedParticipantMeta(refreshed);
@@ -1327,6 +1368,7 @@ async function sendChat(){
   if(!myClientIp)await fetchClientIp();
   if(getBannedIpInfo(myClientIp)){leave();return toast('🚫 차단(벤)된 IP입니다.');}
   if(db)await pullAndMergeServerState();
+  if(!nick)return;
   const inp=document.getElementById('chatInput');
   if(!inp)return;
   const msg=inp.value.trim();
@@ -1622,6 +1664,7 @@ async function runQuickLoot(){
   if(participants.length<1)return toast('참여자를 1명 이상 선택하세요');
 
   if(db)await pullAndMergeServerState();
+  if(!nick)return;
 
   const itemResults=parsedItems.map(it=>({
     name:it.name,
@@ -1932,9 +1975,10 @@ function animateLadder(item){
 function raidToggle(n){raidSet.includes(n)?raidSet=raidSet.filter(x=>x!==n):raidSet.push(n);render()}
 
 function render(){
-  if(!document.getElementById('app')||document.getElementById('app').classList.contains('hide'))return;
-  syncCurrentUserRole(false);
+  if(!document.getElementById('app')||document.getElementById('app').classList.contains('hide')||!nick)return;
+  if(syncCurrentUserRole(true))return;
   const hasAdmin=canAdmin();
+  if(!nick)return;
   const gTitleEl=document.getElementById('guildTitle');
   const gAffEl=document.getElementById('guildAffiliation');
   if(gTitleEl)gTitleEl.textContent='폭군통합길드';
@@ -2091,7 +2135,7 @@ setInterval(()=>{if(!document.getElementById('app')?.classList.contains('hide'))
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='visible'&&nick&&db){
     ensureMemberRegistered(nick,selectedGuild);
-    pullAndMergeServerState().then(()=>pushStateToServer()).then(()=>render());
+    pullAndMergeServerState().then(()=>{if(nick)return pushStateToServer();}).then(()=>{if(nick)render();});
   }
 });
 

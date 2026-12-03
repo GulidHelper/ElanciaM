@@ -424,6 +424,9 @@ function blankState(){
     removedGuilds:{},
     dismissedRequestIds:{},
     dismissedGuildKeys:{},
+    deletedNoticeIds:{},
+    deletedBoardIds:{},
+    deletedRequestIds:{},
     guildRequests:[],
     members:[],
     bannedIps:{},
@@ -1389,6 +1392,21 @@ function mergeGuildState(target, incoming){
     mergedDismissedReqIds[idKey] = Math.max((a.dismissedRequestIds && a.dismissedRequestIds[idKey]) || 0, b.dismissedRequestIds[idKey] || 0);
   });
 
+  const mergedDeletedNoticeIds = Object.assign({}, a.deletedNoticeIds || {}, b.deletedNoticeIds || {});
+  Object.keys(b.deletedNoticeIds || {}).forEach(k => {
+    mergedDeletedNoticeIds[k] = Math.max(Number((a.deletedNoticeIds && a.deletedNoticeIds[k]) || 0), Number(b.deletedNoticeIds[k] || 0));
+  });
+
+  const mergedDeletedBoardIds = Object.assign({}, a.deletedBoardIds || {}, b.deletedBoardIds || {});
+  Object.keys(b.deletedBoardIds || {}).forEach(k => {
+    mergedDeletedBoardIds[k] = Math.max(Number((a.deletedBoardIds && a.deletedBoardIds[k]) || 0), Number(b.deletedBoardIds[k] || 0));
+  });
+
+  const mergedDeletedRequestIds = Object.assign({}, a.deletedRequestIds || {}, b.deletedRequestIds || {});
+  Object.keys(b.deletedRequestIds || {}).forEach(k => {
+    mergedDeletedRequestIds[k] = Math.max(Number((a.deletedRequestIds && a.deletedRequestIds[k]) || 0), Number(b.deletedRequestIds[k] || 0));
+  });
+
   const mergedGuilds = [PRIMARY_GUILD];
   const seenGuildKeys = new Set([guildKeyNorm(PRIMARY_GUILD), guildKeyNorm(OWNER_GUILD)]);
   [...(b.guilds || []), ...(a.guilds || [])].forEach(g => {
@@ -1560,10 +1578,14 @@ function mergeGuildState(target, incoming){
     }
   });
 
-  const mergeById = (arrA, arrB) => {
+  const mergeById = (arrA, arrB, deletedMap) => {
+    const del = deletedMap || {};
     const map = new Map();
     [...(arrB || []), ...(arrA || [])].forEach(item => {
-      if(item && item.id != null) map.set(item.id, item);
+      if(!item || item.id == null) return;
+      const delAt = Number(del[String(item.id)] || 0);
+      if(delAt > 0 && Number(item.id || 0) <= delAt) return;
+      map.set(item.id, item);
     });
     return [...map.values()].sort((x, y) => (y.id || 0) - (x.id || 0));
   };
@@ -1585,7 +1607,7 @@ function mergeGuildState(target, incoming){
     })
     .slice(0, 150);
 
-  const mergedBoards = mergeById(a.boards, b.boards).map(item =>
+  const mergedBoards = mergeById(a.boards, b.boards, mergedDeletedBoardIds).map(item =>
     Object.assign({}, item, {guild: normalizeGuildName(item.guild, mergedRemovedGuilds, mergedDismissedGuildKeys, mergedApprovedAt) || PRIMARY_GUILD})
   );
   const mergedChats = mergeById(a.chats, b.chats).slice(0, 120).map(item =>
@@ -1601,6 +1623,9 @@ function mergeGuildState(target, incoming){
     removedGuilds: mergedRemovedGuilds,
     dismissedRequestIds: mergedDismissedReqIds,
     dismissedGuildKeys: mergedDismissedGuildKeys,
+    deletedNoticeIds: mergedDeletedNoticeIds,
+    deletedBoardIds: mergedDeletedBoardIds,
+    deletedRequestIds: mergedDeletedRequestIds,
     guildRequests: mergedGuildRequests,
     members: mergedMembers,
     bannedIps: mergedBannedIps,
@@ -1637,9 +1662,9 @@ function mergeGuildState(target, incoming){
       return ordered;
     })(),
     bossLogs: mergeById(a.bossLogs, b.bossLogs).slice(0, 150),
-    notices: mergeById(a.notices, b.notices),
+    notices: mergeById(a.notices, b.notices, mergedDeletedNoticeIds),
     boards: mergedBoards,
-    requests: mergeById(a.requests, b.requests),
+    requests: mergeById(a.requests, b.requests, mergedDeletedRequestIds),
     chats: mergedChats,
     history: mergeById(a.history, b.history),
     quickLootHistory: mergedQuickLoot,
@@ -2518,7 +2543,8 @@ async function postNotice(){
   const t = (ntEl && ntEl.value ? ntEl.value : '').trim();
   const b = (nbEl && nbEl.value ? nbEl.value : '').trim();
   if(!t || !b) return toast('공지 제목과 내용을 입력하세요');
-  st.notices.unshift({id:Date.now(), title:t, body:b, important:!!(niEl && niEl.checked), author:nick, authorRole:roleLabel(), time:Date.now()});
+  const id = nextMonoTs();
+  st.notices.unshift({id:id, title:t, body:b, important:!!(niEl && niEl.checked), author:nick, authorRole:roleLabel(), time:Date.now()});
   ntEl.value = '';
   nbEl.value = '';
   if(niEl) niEl.checked = false;
@@ -2529,8 +2555,12 @@ async function postNotice(){
 
 async function delNotice(id){
   if(!(await verifyAdminAction())) return toast('고유관리자 또는 운영자 권한이 필요합니다');
-  st.notices = (st.notices || []).filter(x => x.id !== id);
+  const now = nextMonoTs();
+  st.deletedNoticeIds = st.deletedNoticeIds || {};
+  st.deletedNoticeIds[String(id)] = Math.max(Number(st.deletedNoticeIds[String(id)] || 0), now, Number(id || 0));
+  st.notices = (st.notices || []).filter(x => String(x.id) !== String(id));
   await writeState();
+  toast('공지가 삭제되었습니다');
 }
 
 async function postBoard(){
@@ -2540,8 +2570,9 @@ async function postBoard(){
   const t = (btEl && btEl.value ? btEl.value : '').trim();
   const b = (bbEl && bbEl.value ? bbEl.value : '').trim();
   if(!t || !b) return toast('게시글 제목과 내용을 입력하세요');
+  const id = nextMonoTs();
   st.boards = st.boards || [];
-  st.boards.unshift({id:Date.now(), title:t, body:b, author:nick, guild:getEffectiveGuildLabel(nick, selectedGuild), time:Date.now()});
+  st.boards.unshift({id:id, title:t, body:b, author:nick, guild:getEffectiveGuildLabel(nick, selectedGuild), time:Date.now()});
   btEl.value = '';
   bbEl.value = '';
   await writeState();
@@ -2552,8 +2583,12 @@ async function delBoard(id, author){
   const hasAdm = await verifyAdminAction();
   if(!nick) return;
   if(!hasAdm && author !== nick) return toast('본인 글 또는 관리자만 삭제할 수 있습니다');
-  st.boards = (st.boards || []).filter(x => x.id !== id);
+  const now = nextMonoTs();
+  st.deletedBoardIds = st.deletedBoardIds || {};
+  st.deletedBoardIds[String(id)] = Math.max(Number(st.deletedBoardIds[String(id)] || 0), now, Number(id || 0));
+  st.boards = (st.boards || []).filter(x => String(x.id) !== String(id));
   await writeState();
+  toast('게시글이 삭제되었습니다');
 }
 
 async function postRequest(){
@@ -2565,8 +2600,9 @@ async function postRequest(){
   const t = (rtEl && rtEl.value ? rtEl.value : '').trim();
   const b = (rbEl && rbEl.value ? rbEl.value : '').trim();
   if(!t || !b) return toast('요청 제목과 내용을 입력하세요');
+  const id = nextMonoTs();
   st.requests = st.requests || [];
-  st.requests.unshift({id:Date.now(), category:cat, title:t, body:b, author:nick, guild:getEffectiveGuildLabel(nick, selectedGuild), done:false, time:Date.now()});
+  st.requests.unshift({id:id, category:cat, title:t, body:b, author:nick, guild:getEffectiveGuildLabel(nick, selectedGuild), done:false, time:Date.now()});
   rtEl.value = '';
   rbEl.value = '';
   await writeState();
@@ -2583,8 +2619,12 @@ async function delRequest(id, author){
   const hasAdm = await verifyAdminAction();
   if(!nick) return;
   if(!hasAdm && author !== nick) return toast('본인 요청 또는 관리자만 삭제할 수 있습니다');
-  st.requests = (st.requests || []).filter(x => x.id !== id);
+  const now = nextMonoTs();
+  st.deletedRequestIds = st.deletedRequestIds || {};
+  st.deletedRequestIds[String(id)] = Math.max(Number(st.deletedRequestIds[String(id)] || 0), now, Number(id || 0));
+  st.requests = (st.requests || []).filter(x => String(x.id) !== String(id));
   await writeState();
+  toast('요청이 삭제되었습니다');
 }
 
 async function sendChat(){

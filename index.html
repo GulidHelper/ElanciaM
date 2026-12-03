@@ -34,7 +34,7 @@
     .brand-sub{font-size:13px;font-weight:700;color:#cbd5e1;margin-top:2px;white-space:nowrap}
     .gold{color:#f5cc6a;white-space:nowrap}
     .muted{color:#9cabc4;font-size:12px;line-height:1.45}
-    .pill{display:inline-flex;align-items:center;gap:4px;background:#293956;border-radius:99px;padding:4px 9px;font-size:11px;white-space:nowrap;line-height:1.2}
+    .pill{display:inline-flex;align-items:center;gap:4px;background:#293956;border-radius:99px;padding:4px 9px;font-size:12px;white-space:nowrap;line-height:1.2}
     .online-pill{display:inline-flex;align-items:center;background:#123d2f;color:#8ddfbd;border:1px solid #276e56;border-radius:99px;padding:4px 9px;font-size:11px;white-space:nowrap;line-height:1.2}
     .nick-box{display:inline-flex;align-items:center;justify-content:center;background:#1e2d47;color:#ffd66e;border:1px solid #4c628a;border-radius:10px;padding:9px 12px;margin:2px;font-size:13px;font-weight:800;line-height:1.25;white-space:nowrap}
     .tabs{position:sticky;top:0;z-index:5;background:#0b1120;padding:7px 0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
@@ -124,18 +124,22 @@
     .market-board-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
     .btn-refresh-lg{padding:11px 16px!important;font-size:14px!important;border-radius:11px!important}
     .btn-write-lg{padding:12px 18px!important;font-size:15px!important;border-radius:11px!important}
+    .server-dual-box{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 8px}
+    .server-dual-box select{margin:0;font-size:14px;padding:10px}
     .market-table-wrap{overflow-x:auto;border-radius:11px;border:1px solid #273754;background:#0d1728}
-    .market-table{width:100%;border-collapse:collapse;font-size:13px;min-width:520px}
-    .market-table th{background:#1b2942;color:#cbd5e1;font-weight:800;padding:10px 8px;text-align:center;border-bottom:1px solid #2e4061;white-space:nowrap}
-    .market-table td{padding:10px 8px;border-bottom:1px solid #1e2c45;text-align:center;color:#f3f5fb;vertical-align:middle}
+    .market-table{width:100%;border-collapse:collapse;font-size:15px;min-width:560px}
+    .market-table th{background:#1b2942;color:#e2e8f0;font-weight:800;padding:12px 10px;text-align:center;border-bottom:1px solid #2e4061;white-space:nowrap;font-size:14px}
+    .market-table td{padding:12px 10px;border-bottom:1px solid #1e2c45;text-align:center;color:#f3f5fb;vertical-align:middle;font-size:15px}
     .market-table tr:last-child td{border-bottom:0}
     .market-table tr:hover{background:#132038;cursor:pointer}
-    .market-title-cell{text-align:left!important;font-weight:700}
-    .market-price-cell{font-weight:800;color:#ffd66e;white-space:nowrap}
-    .status-badge-sell{display:inline-block;padding:2px 7px;border-radius:99px;font-size:10px;font-weight:800;background:#134233;color:#8ddfbd;border:1px solid #2b7a60;white-space:nowrap;margin-right:4px}
-    .status-badge-buy{display:inline-block;padding:2px 7px;border-radius:99px;font-size:10px;font-weight:800;background:#1b3863;color:#93c5fd;border:1px solid #3b6db5;white-space:nowrap;margin-right:4px}
-    .status-badge-done{display:inline-block;padding:2px 7px;border-radius:99px;font-size:10px;font-weight:800;background:#2c3342;color:#94a3b8;border:1px solid #475569;white-space:nowrap;margin-right:4px}
-    .guild-verified-tag{display:inline-flex;align-items:center;background:#3a2c12;color:#ffd66e;border:1px solid #b5892e;border-radius:6px;padding:1px 5px;font-size:10px;font-weight:800;margin-left:4px;vertical-align:middle}
+    .market-title-cell{text-align:left!important;font-weight:800;font-size:15px}
+    .market-title-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap;line-height:1.4}
+    .market-item-text{font-size:15px;font-weight:800;color:#ffffff}
+    .market-price-cell{font-weight:800;color:#ffd66e;white-space:nowrap;font-size:14px}
+    .status-badge-sell{display:inline-flex;align-items:center;padding:3px 8px;border-radius:99px;font-size:11px;font-weight:800;background:#134233;color:#8ddfbd;border:1px solid #2b7a60;white-space:nowrap;flex:0 0 auto}
+    .status-badge-buy{display:inline-flex;align-items:center;padding:3px 8px;border-radius:99px;font-size:11px;font-weight:800;background:#1b3863;color:#93c5fd;border:1px solid #3b6db5;white-space:nowrap;flex:0 0 auto}
+    .status-badge-done{display:inline-flex;align-items:center;padding:3px 8px;border-radius:99px;font-size:11px;font-weight:800;background:#2c3342;color:#94a3b8;border:1px solid #475569;white-space:nowrap;flex:0 0 auto}
+    .guild-verified-tag{display:inline-flex;align-items:center;background:#3a2c12;color:#ffd66e;border:1px solid #b5892e;border-radius:6px;padding:1px 6px;font-size:11px;font-weight:800;margin-left:4px;vertical-align:middle}
     .hub-footer-banner{background:linear-gradient(90deg,#132342 0%,#1f3b6e 50%,#132342 100%);border:1px solid #35568f;border-radius:14px;padding:13px 14px;text-align:center;font-size:13px;font-weight:800;color:#e2e8f0;margin-top:14px}
 
     /* 모달 팝업 스타일 */
@@ -151,6 +155,8 @@
       button, .nick-box{padding:8px 10px;font-size:12px}
       .timer{font-size:18px}
       .loot-item-qty{flex:0 0 76px;width:76px;padding:11px 6px}
+      .market-table{font-size:14px;min-width:530px}
+      .market-table td, .market-title-cell, .market-item-text{font-size:14px}
     }
   </style>
 </head>
@@ -222,18 +228,28 @@
       <button type="button" id="mTabFree" class="secondary" onclick="switchMarketTab('free',this)">자유 거래</button>
     </div>
 
-    <div class="row" style="margin-bottom:8px">
-      <select id="marketServerFilter" style="flex:0 0 132px;width:132px;margin:0" onchange="renderMarketBoard()">
-        <option value="ALL">전체 서버</option>
+    <!-- 1번 사진 반영: 서버 선택(엘~브라키) / 채널(1~4) 2개 박스 -->
+    <div class="server-dual-box">
+      <select id="marketServerFilter" onchange="renderMarketBoard()">
+        <option value="ALL">전체 서버 (엘~브라키)</option>
         <option value="엘">엘</option>
-        <option value="로랜시아">로랜시아</option>
-        <option value="미르">미르</option>
-        <option value="하얀">하얀</option>
-        <option value="아실리온">아실리온</option>
-        <option value="테라">테라</option>
+        <option value="테스">테스</option>
+        <option value="슈브">슈브</option>
+        <option value="다뉴">다뉴</option>
+        <option value="브라키">브라키</option>
       </select>
+      <select id="marketChannelFilter" onchange="renderMarketBoard()">
+        <option value="ALL">전체 (1~4)</option>
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+        <option value="4">4</option>
+      </select>
+    </div>
+
+    <div class="row" style="margin-bottom:8px">
       <input id="marketSearchInput" placeholder="아이템명 · 작성자 검색" style="margin:0" oninput="renderMarketBoard()">
-      <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#cbd5e1;white-space:nowrap;flex:0 0 auto">
+      <label style="display:inline-flex;align-items:center;gap:5px;font-size:13px;color:#cbd5e1;white-space:nowrap;flex:0 0 auto">
         <input id="marketHideDone" type="checkbox" style="width:auto;margin:0" onchange="renderMarketBoard()"> 완료 숨김
       </label>
     </div>
@@ -242,11 +258,11 @@
       <table class="market-table">
         <thead>
           <tr>
-            <th style="width:46px">번호</th>
-            <th>제목(아이템/수량)</th>
+            <th style="width:52px">번호</th>
+            <th>아이템&amp;수량</th>
             <th style="width:110px">작성자</th>
             <th style="width:115px">갈리드</th>
-            <th style="width:112px">등록일(월,일,시간)</th>
+            <th style="width:105px">등록일</th>
           </tr>
         </thead>
         <tbody id="marketTableBody"></tbody>
@@ -329,19 +345,29 @@
         <option value="buy">구매 게시판 (삽니다)</option>
         <option value="free">자유 거래</option>
       </select>
+    </div>
+
+    <!-- 1번 사진 반영: 서버 선택(엘~브라키) / 1~4 선택 2개 박스 -->
+    <div class="server-dual-box">
       <select id="mwServer">
         <option value="엘">엘</option>
-        <option value="로랜시아">로랜시아</option>
-        <option value="미르">미르</option>
-        <option value="하얀">하얀</option>
-        <option value="아실리온">아실리온</option>
-        <option value="테라">테라</option>
+        <option value="테스">테스</option>
+        <option value="슈브">슈브</option>
+        <option value="다뉴">다뉴</option>
+        <option value="브라키">브라키</option>
+      </select>
+      <select id="mwChannel">
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+        <option value="4">4</option>
       </select>
     </div>
 
+    <!-- 5번 사진 반영: 아이템명 / 제목 + 수량 수기입력(미입력 시 생략) -->
     <div class="row">
-      <input id="mwTitle" placeholder="아이템명 / 제목 (예: 숄드레더아머 검은색)" maxlength="60" style="flex:2 1 180px">
-      <input id="mwQty" type="number" min="1" max="9999" value="1" placeholder="수량" maxlength="6" style="flex:0 0 110px;width:110px;text-align:center">
+      <input id="mwTitle" placeholder="아이템명 / 제목" maxlength="60" style="flex:2 1 180px">
+      <input id="mwQty" type="text" inputmode="numeric" placeholder="수량 (선택)" maxlength="10" style="flex:0 0 120px;width:120px;text-align:center">
     </div>
 
     <div class="row">
@@ -375,7 +401,7 @@
     </div>
     <div id="mdMeta" style="margin-bottom:8px"></div>
     <div class="item" style="background:#0d1728">
-      <div class="muted">수량 및 희망 갈리드</div>
+      <div class="muted" id="mdPriceLabel">수량 및 희망 갈리드</div>
       <div style="font-size:17px;font-weight:900;color:#ffd66e;margin:3px 0 10px" id="mdPrice"></div>
       <div class="muted">거래 메모 및 연락처</div>
       <div style="white-space:pre-wrap;font-size:14px;line-height:1.55;margin-top:4px;color:#f3f5fb" id="mdDesc"></div>
@@ -733,6 +759,29 @@ function formatGalid(val){
   const n = Number(val || 0);
   if(!Number.isFinite(n) || n <= 0) return '갈리드 협의';
   return n.toLocaleString('ko-KR') + ' 갈리드';
+}
+
+function formatServerChannel(post){
+  const srv = String((post && post.server) || '엘').trim();
+  const ch = String((post && post.channel) || '').trim();
+  return ch ? (srv + '-' + ch) : srv;
+}
+
+function formatQtyText(post){
+  const raw = post && post.qtyText != null ? String(post.qtyText).trim() : '';
+  if(raw){
+    return /^\d+$/.test(raw) ? (Number(raw).toLocaleString('ko-KR') + '개') : raw;
+  }
+  if(post && post.hasQty === false) return '';
+  const num = Number((post && post.qty) || 0);
+  if(Number.isFinite(num) && num > 0) return num.toLocaleString('ko-KR') + '개';
+  return '';
+}
+
+function formatItemWithOptionalQty(post){
+  const title = String((post && post.title) || '').trim();
+  const qtyLabel = formatQtyText(post);
+  return qtyLabel ? (title + ' / ' + qtyLabel) : title;
 }
 
 function blankState(){
@@ -1223,9 +1272,6 @@ function openMarketWriteModal(){
   const catSel = document.getElementById('mwCategory');
   if(catSel) catSel.value = currentMarketTab || 'sell';
 
-  const qtyInp = document.getElementById('mwQty');
-  if(qtyInp && !qtyInp.value) qtyInp.value = '1';
-
   const activeNick = resolveActiveNick();
   const authorInp = document.getElementById('mwAuthor');
   const hintEl = document.getElementById('marketWriteAuthHint');
@@ -1252,16 +1298,21 @@ async function submitMarketPost(){
 
   const cat = (document.getElementById('mwCategory') && document.getElementById('mwCategory').value) || 'sell';
   const server = (document.getElementById('mwServer') && document.getElementById('mwServer').value) || '엘';
+  const channel = (document.getElementById('mwChannel') && document.getElementById('mwChannel').value) || '1';
   const title = ((document.getElementById('mwTitle') && document.getElementById('mwTitle').value) || '').trim();
-  const qtyRaw = parseInt((document.getElementById('mwQty') && document.getElementById('mwQty').value) || '1', 10);
-  const qty = Number.isFinite(qtyRaw) && qtyRaw > 0 ? Math.min(999999, qtyRaw) : 1;
+  const qtyRawStr = ((document.getElementById('mwQty') && document.getElementById('mwQty').value) || '').trim();
+  const hasQty = qtyRawStr.length > 0;
+  const parsedQtyNum = hasQty ? parseInt(qtyRawStr.replace(/[^0-9]/g, ''), 10) : 0;
+  const qty = (hasQty && Number.isFinite(parsedQtyNum) && parsedQtyNum > 0) ? Math.min(999999, parsedQtyNum) : 0;
+  const qtyText = hasQty ? (qty > 0 ? String(qty) : qtyRawStr) : '';
+
   const isOffer = Boolean(document.getElementById('mwOfferCheck') && document.getElementById('mwOfferCheck').checked);
   const priceRaw = Number((document.getElementById('mwPrice') && document.getElementById('mwPrice').value) || 0);
   const desc = ((document.getElementById('mwDesc') && document.getElementById('mwDesc').value) || '').trim();
   const author = ((document.getElementById('mwAuthor') && document.getElementById('mwAuthor').value) || '').trim();
   const pin = ((document.getElementById('mwPin') && document.getElementById('mwPin').value) || '').trim();
 
-  if(!title) return toast('아이템명 또는 제목을 입력하세요');
+  if(!title) return toast('아이템명 / 제목을 입력하세요');
   if(!isOffer && (!Number.isFinite(priceRaw) || priceRaw < 0)) return toast('올바른 갈리드 금액을 입력하세요');
   if(!desc) return toast('상세 설명 또는 연락 방법을 입력하세요');
   if(!author) return toast('작성자(인게임 닉네임)를 입력하세요');
@@ -1282,8 +1333,11 @@ async function submitMarketPost(){
       id: now,
       category: cat,
       server: server,
+      channel: channel,
       title: title,
       qty: qty,
+      qtyText: qtyText,
+      hasQty: hasQty,
       price: isOffer ? 0 : Math.floor(priceRaw),
       isOffer: isOffer,
       desc: desc,
@@ -1298,7 +1352,7 @@ async function submitMarketPost(){
     st.marketPosts = st.marketPosts.slice(0, 300);
 
     document.getElementById('mwTitle').value = '';
-    document.getElementById('mwQty').value = '1';
+    document.getElementById('mwQty').value = '';
     document.getElementById('mwPrice').value = '';
     document.getElementById('mwPrice').disabled = false;
     document.getElementById('mwOfferCheck').checked = false;
@@ -1343,40 +1397,49 @@ function renderMarketBoard(){
   if(!tbody) return;
 
   const serverFilter = (document.getElementById('marketServerFilter') && document.getElementById('marketServerFilter').value) || 'ALL';
+  const channelFilter = (document.getElementById('marketChannelFilter') && document.getElementById('marketChannelFilter').value) || 'ALL';
   const query = ((document.getElementById('marketSearchInput') && document.getElementById('marketSearchInput').value) || '').trim().toLowerCase();
   const hideDone = Boolean(document.getElementById('marketHideDone') && document.getElementById('marketHideDone').checked);
 
-  const allPosts = (st.marketPosts || []).filter(p => {
+  const filteredPosts = (st.marketPosts || []).filter(p => {
     if(!p) return false;
     const cat = p.category || 'sell';
     if(cat !== currentMarketTab) return false;
     if(serverFilter !== 'ALL' && (p.server || '엘') !== serverFilter) return false;
+    if(channelFilter !== 'ALL' && String(p.channel || '') !== channelFilter) return false;
     if(hideDone && p.status === 'done') return false;
     if(query){
-      const hay = (String(p.title || '') + ' ' + String(p.author || '')).toLowerCase();
+      const hay = (String(p.title || '') + ' ' + String(p.author || '') + ' ' + formatServerChannel(p)).toLowerCase();
       if(!hay.includes(query)) return false;
     }
     return true;
   });
 
-  if(countEl) countEl.textContent = allPosts.length + '건';
+  // 최신 글이 위에서부터 큰 번호로 내려오도록 내림차순 정렬
+  const sortedPosts = [...filteredPosts].sort((a, b) => Number(b.time || b.id || 0) - Number(a.time || a.id || 0));
 
-  if(!allPosts.length){
+  if(countEl) countEl.textContent = sortedPosts.length + '건';
+
+  if(!sortedPosts.length){
     tbody.innerHTML = '<tr><td colspan="5" style="padding:26px 10px;color:#9cabc4">등록된 게시글이 없습니다. <b>+ 게시글 등록</b> 버튼으로 첫 글을 올려보세요!</td></tr>';
     return;
   }
 
-  tbody.innerHTML = allPosts.map((p, idx) => {
-    const no = allPosts.length - idx;
-    const qtyNum = Math.max(1, Number(p.qty || 1));
+  const totalCount = sortedPosts.length;
+  tbody.innerHTML = sortedPosts.map((p, idx) => {
+    const no = totalCount - idx;
     const gBadge = p.isGuild ? '<span class="guild-verified-tag">' + esc(p.guildName || '길드') + '</span>' : '';
     const priceText = p.isOffer ? '갈리드 협의' : formatGalid(p.price);
+    const serverLabel = formatServerChannel(p);
+    const itemText = formatItemWithOptionalQty(p);
     return '<tr onclick="openMarketDetailModal(' + p.id + ')">' +
       '<td>' + no + '</td>' +
       '<td class="market-title-cell">' +
-        getMarketStatusBadge(p) +
-        '<span class="pill" style="margin-right:4px">' + esc(p.server || '엘') + '</span>' +
-        '<span>' + esc(p.title) + ' / ' + qtyNum + '개</span>' +
+        '<div class="market-title-line">' +
+          getMarketStatusBadge(p) +
+          '<span class="pill">' + esc(serverLabel) + '</span>' +
+          '<span class="market-item-text">' + esc(itemText) + '</span>' +
+        '</div>' +
       '</td>' +
       '<td>' + esc(p.author || '-') + gBadge + '</td>' +
       '<td class="market-price-cell">' + esc(priceText) + '</td>' +
@@ -1392,18 +1455,21 @@ function openMarketDetailModal(id){
 
   const catLabel = post.category === 'buy' ? '구매 게시판' : (post.category === 'free' ? '자유 거래' : '판매 게시판');
   const gBadge = post.isGuild ? '<span class="guild-verified-tag">🛡 ' + esc(post.guildName || '길드 인증') + '</span>' : '';
-  const qtyNum = Math.max(1, Number(post.qty || 1));
+  const serverLabel = formatServerChannel(post);
+  const qtyLabel = formatQtyText(post);
 
-  document.getElementById('mdTitle').textContent = post.title + ' / ' + qtyNum + '개';
+  document.getElementById('mdTitle').textContent = formatItemWithOptionalQty(post);
   document.getElementById('mdMeta').innerHTML =
     '<div class="list">' +
       getMarketStatusBadge(post) +
       '<span class="pill">' + esc(catLabel) + '</span>' +
-      '<span class="pill">서버 ' + esc(post.server || '엘') + '</span>' +
+      '<span class="pill">서버 ' + esc(serverLabel) + '</span>' +
       '<span class="pill">작성자: ' + esc(post.author) + gBadge + '</span>' +
       '<span class="muted">' + formatFullDateTime(post.time || post.id) + '</span>' +
     '</div>';
-  document.getElementById('mdPrice').textContent = '수량 ' + qtyNum + '개 · ' + (post.isOffer ? '갈리드 협의' : formatGalid(post.price));
+  const priceLabelEl = document.getElementById('mdPriceLabel');
+  if(priceLabelEl) priceLabelEl.textContent = qtyLabel ? '수량 및 희망 갈리드' : '희망 갈리드';
+  document.getElementById('mdPrice').textContent = (qtyLabel ? ('수량 ' + qtyLabel + ' · ') : '') + (post.isOffer ? '갈리드 협의' : formatGalid(post.price));
   document.getElementById('mdDesc').textContent = post.desc || '';
 
   const isDone = post.status === 'done';
@@ -4350,68 +4416,38 @@ function render(){
     const list = [...(st.chats || [])].slice(0, 80);
     chatBox.innerHTML = list.map(c => {
       const g = esc(getEffectiveGuildLabel(c.author, c.guild));
-      const a = esc(c.author);
-      const isStaff = c.titleBadge === '고유관리자' || c.titleBadge === '운영자' || isOwnerUser(c.author) || isUserActiveOperator(c.author);
-      const badgeTitle = c.titleBadge || (isOwnerUser(c.author) ? '고유관리자' : (isUserActiveOperator(c.author) ? '운영자' : ''));
-      const senderLabel = isStaff && badgeTitle ? '(<span class="chat-title-red">' + esc(badgeTitle) + '</span>)' + a + '/' + g : a + '/' + g;
-      return '<div class="chat-line"><div class="chat-meta"><span>' + senderLabel + '</span><span class="chat-time">' + new Date(c.time).toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit'}) + '</span></div><div class="chat-text">' + esc(c.text) + '</div></div>';
-    }).join('') || '<p class="muted" style="margin:0">아직 채팅 내역이 없습니다.</p>';
+      const tBadge = c.titleBadge ? ' <span class="chat-title-red">[' + esc(c.titleBadge) + ']</span>' : '';
+      return '<div class="chat-line"><div class="chat-meta"><b>' + esc(c.author) + '</b>' + tBadge + ' <span>(' + g + ')</span><span class="chat-time">' + formatFullDateTime(c.time) + '</span></div><div class="chat-text">' + esc(c.text) + '</div></div>';
+    }).join('') || '<div class="muted">아직 채팅 메시지가 없습니다. 첫 메시지를 남겨보세요!</div>';
   }
 
-  const historyEl = document.getElementById('history');
-  if(historyEl){
-    historyEl.innerHTML = (st.history || []).slice(0, 15).map(x => '<div class="item"><b>' + esc(x.item) + '</b> → 🏆 ' + esc(x.winner) + ' <span class="pill">' + esc(x.mode) + '</span><p class="muted">' + formatFullDateTime(x.time) + ' · ' + (x.people || []).map(esc).join(', ') + '</p></div>').join('') || '<p class="muted">기록 없음</p>';
-  }
+  const histEl = document.getElementById('history');
+  if(histEl) histEl.innerHTML = (st.history || []).slice(0, 15).map(h => '<div class="item"><b>' + esc(h.item) + '</b> → <span class="gold">' + esc(h.winner) + '</span> <small class="muted">(' + h.mode + ' · ' + formatFullDateTime(h.time) + ')</small></div>').join('');
 }
 
 setInterval(() => {
-  updateHubHeaderStatus();
   (st.bosses || []).forEach(b => {
-    const txt = timeleft(b);
-    const el = document.getElementById('tm' + b.id);
-    if(el) el.textContent = txt;
-    const hel = document.getElementById('htm' + b.id);
-    if(hel) hel.textContent = txt;
+    const t = timeleft(b);
+    const e1 = document.getElementById('tm' + b.id);
+    if(e1) e1.textContent = t;
+    const e2 = document.getElementById('htm' + b.id);
+    if(e2) e2.textContent = t;
   });
-  const dateEl = document.getElementById('date');
-  const appEl = document.getElementById('app');
-  if(dateEl && appEl && !appEl.classList.contains('hide')) dateEl.textContent = formatFullDateTime(Date.now());
+  const d = document.getElementById('date');
+  if(d) d.textContent = formatFullDateTime(Date.now());
+  updateHubHeaderStatus();
 }, 1000);
 
-setInterval(() => {
-  const appEl = document.getElementById('app');
-  if(appEl && !appEl.classList.contains('hide')) render();
-}, 15000);
-
-document.addEventListener('visibilitychange', () => {
-  if(document.visibilityState === 'visible'){
-    if(db){
-      pullAndMergeServerState().then(() => {
-        updateHubHeaderStatus();
-        renderMarketBoard();
-        if(!nick) return;
-        if(shouldForceLogoutMember()){
-          forceLogoutRemovedMember(nick, '길드원 목록에서 삭제되어 로그인 화면으로 복귀했습니다.');
-          return;
-        }
-        const deletedGuildName = shouldLogoutDueToGuildDeletion();
-        if(deletedGuildName){
-          forceLogoutDeletedGuildUser(deletedGuildName, "'" + deletedGuildName + "' 길드가 삭제되어 즉시 로그아웃되었습니다.");
-          return;
-        }
-        renderGuildOptions(selectedGuild);
-        ensureMemberRegistered(nick, selectedGuild, false);
-        return pushStateToServer().then(() => render());
-      });
-    }
+window.addEventListener('DOMContentLoaded', async () => {
+  try{
+    await initSupabase();
+    await restoreSessionIfExists();
+    openNoticeGuideModal(false);
+  }catch(e){
+    setConnectionStatus('초기화 중 오류 발생 · 재시도 가능');
+    openNoticeGuideModal(false);
   }
 });
-
-(async () => {
-  openNoticeGuideModal(false);
-  await initSupabase();
-  await restoreSessionIfExists();
-})();
 </script>
 </body>
 </html>

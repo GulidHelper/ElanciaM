@@ -112,7 +112,7 @@
     </div>
     <h2>길드 입장 및 권한 로그인</h2>
     <p class="muted">소속 길드를 선택하고 닉네임을 입력하면 별도 추가 절차 없이 즉시 길드원으로 등록·입장됩니다. 고유관리자 또는 지정된 운영자는 아래에서 비밀번호를 입력해 바로 로그인하세요.</p>
-    <select id="guildChoice" onchange="onGuildChoiceChange()"><option value="폭군">⚔️ 폭군</option></select>
+    <select id="guildChoice" onfocus="guildChoiceInteracting=true" onblur="setTimeout(()=>{guildChoiceInteracting=false;renderGuildOptions(selectedGuild);},250)" onchange="onGuildChoiceChange()"><option value="폭군">⚔️ 폭군</option></select>
     <input id="nick" placeholder="게임 닉네임" maxlength="24">
     <select id="loginRoleType" onchange="toggleLoginPw()">
       <option value="member">👤 일반 길드원 입장 (로그인 시 자동 길드원 확정)</option>
@@ -469,6 +469,8 @@ let realtimeChannel = null;
 let heartbeatTimer = null;
 let loginPollTimer = null;
 let forcingLogout = false;
+let guildChoiceInteracting = false;
+let lastRenderedGuildSig = '';
 let _monoTs = 0;
 
 function nextMonoTs(){
@@ -617,11 +619,13 @@ function toggleLoginPw(){
 }
 
 function onGuildChoiceChange(){
+  guildChoiceInteracting = false;
   const sel = document.getElementById('guildChoice');
   if(sel && sel.value){
     const norm = normalizeGuildName(sel.value);
     selectedGuild = (norm && norm !== OWNER_GUILD) ? norm : PRIMARY_GUILD;
-    setConnectionStatus('연동 준비 완료 · ' + selectedGuild + ' 길드');
+    const count = getAvailableGuilds(st).length;
+    setConnectionStatus('서버 연동 완료 · ' + selectedGuild + ' 길드 (' + count + '개)');
   }
 }
 
@@ -643,25 +647,32 @@ function getAvailableGuilds(stateObj){
   return list;
 }
 
-function renderGuildOptions(preferred){
+function renderGuildOptions(preferred, force){
   const sel = document.getElementById('guildChoice');
   if(!sel) return;
   const list = getAvailableGuilds(st);
-  const currentSel = sel.value;
-  const rawPref = preferred || currentSel || selectedGuild || PRIMARY_GUILD;
+  const rawPref = preferred || sel.value || selectedGuild || PRIMARY_GUILD;
   const normPref = normalizeGuildName(rawPref);
+  const activeGuild = (normPref && normPref !== OWNER_GUILD && list.includes(normPref)) ? normPref : PRIMARY_GUILD;
+  selectedGuild = activeGuild;
+
+  const sig = list.join('||') + '::' + activeGuild;
+  if(!force && guildChoiceInteracting && document.activeElement === sel){
+    setConnectionStatus('서버 연동 완료 · ' + activeGuild + ' 길드 (' + list.length + '개)');
+    return;
+  }
+  if(!force && sig === lastRenderedGuildSig && sel.options.length === list.length){
+    setConnectionStatus('서버 연동 완료 · ' + activeGuild + ' 길드 (' + list.length + '개)');
+    return;
+  }
+
   sel.innerHTML = list.map(g => {
     const prefix = g === PRIMARY_GUILD ? '⚔️ ' : '🏰 ';
     return '<option value="' + esc(g) + '">' + prefix + esc(g) + '</option>';
   }).join('');
-  if(normPref && normPref !== OWNER_GUILD && list.includes(normPref)){
-    sel.value = normPref;
-    selectedGuild = normPref;
-  }else{
-    sel.value = PRIMARY_GUILD;
-    selectedGuild = PRIMARY_GUILD;
-  }
-  setConnectionStatus('서버 연동 완료 · ' + selectedGuild + ' 길드 (' + list.length + '개)');
+  sel.value = activeGuild;
+  lastRenderedGuildSig = sig;
+  setConnectionStatus('서버 연동 완료 · ' + activeGuild + ' 길드 (' + list.length + '개)');
 }
 
 function isMemberInGuild(memberName, targetGuild){
@@ -801,7 +812,6 @@ async function approveGuildRequest(reqId){
   }
   st.guildRequests = st.guildRequests.filter(r => String(r.id) !== String(reqId) && guildKeyNorm(r.guildName) !== gKey);
 
-  // 고유관리자는 항상 '관리자' 소속 유지
   if(st.owner){
     st.guildMembership[st.owner] = OWNER_GUILD;
   }
@@ -814,7 +824,7 @@ async function approveGuildRequest(reqId){
   if(db){
     await pushStateToServer();
   }
-  renderGuildOptions(selectedGuild === OWNER_GUILD ? PRIMARY_GUILD : selectedGuild);
+  renderGuildOptions(gName || PRIMARY_GUILD, true);
   render();
   toast("'" + gName + "' 길드가 등록되었습니다. (고유관리자 소속: " + OWNER_GUILD + ")");
 }
@@ -904,7 +914,7 @@ async function deleteCustomGuild(guildName){
   }
 
   try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
-  renderGuildOptions(PRIMARY_GUILD);
+  renderGuildOptions(PRIMARY_GUILD, true);
 
   if(isCurrentUserInDeletedGuild){
     const savedNick = nick;
@@ -932,13 +942,14 @@ function resetUiToLoginScreen(savedNick, savedGuild, message){
   nick = '';
   token = '';
   role = 'member';
+  guildChoiceInteracting = false;
   const lp = document.getElementById('loginPw');
   if(lp) lp.value = '';
   const roleSel = document.getElementById('loginRoleType');
   if(roleSel){ roleSel.value = 'member'; toggleLoginPw(); }
   const nickInp = document.getElementById('nick');
   if(nickInp && savedNick) nickInp.value = savedNick;
-  renderGuildOptions(savedGuild || PRIMARY_GUILD);
+  renderGuildOptions(savedGuild || PRIMARY_GUILD, true);
   document.querySelectorAll('.page').forEach(x => x.classList.remove('on'));
   const firstPage = document.getElementById('home');
   if(firstPage) firstPage.classList.add('on');
@@ -1408,7 +1419,7 @@ function startLoginPolling(){
       ensureRealtimeStateSubscription();
       await pullAndMergeServerState();
     }
-  }, 1000);
+  }, 2500);
 }
 
 function stopLoginPolling(){
@@ -1416,12 +1427,12 @@ function stopLoginPolling(){
 }
 
 function initSupabase(){
-  renderGuildOptions(PRIMARY_GUILD);
+  renderGuildOptions(PRIMARY_GUILD, true);
   setConnectionStatus('서버 연동 확인 중 · 폭군 길드');
   try{
     const cached = JSON.parse(localStorage.getItem(cacheKey()) || 'null');
     if(cached) st = mergeGuildState(blankState(), cached);
-    renderGuildOptions(selectedGuild);
+    renderGuildOptions(selectedGuild, true);
   }catch(_){}
 
   const client = ensureSupabaseClient();
@@ -1440,7 +1451,7 @@ function applyLoggedInUI(){
   stopLoginPolling();
   const displayGuild = role === 'owner' ? OWNER_GUILD : (normalizeGuildName(selectedGuild) || PRIMARY_GUILD);
   selectedGuild = displayGuild;
-  renderGuildOptions(displayGuild === OWNER_GUILD ? PRIMARY_GUILD : displayGuild);
+  renderGuildOptions(displayGuild === OWNER_GUILD ? PRIMARY_GUILD : displayGuild, true);
   const nickInp = document.getElementById('nick');
   if(nickInp) nickInp.value = nick;
   const gTitle = document.getElementById('guildTitle');
@@ -1765,7 +1776,7 @@ async function enter(){
 
     if(role !== 'owner' && !normChoice){
       nick = '';
-      renderGuildOptions(PRIMARY_GUILD);
+      renderGuildOptions(PRIMARY_GUILD, true);
       return toast('삭제된 길드에는 입장할 수 없습니다. 폭군 길드를 선택해 주세요.');
     }
 

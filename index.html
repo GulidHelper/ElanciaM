@@ -166,7 +166,7 @@ textarea{min-height:85px}
     <p class="muted" style="margin-top:0">종료 시점의 참여자 명단과 정확한 처치 시각(년·월·일·시·분·초)이 자동 기록됩니다.</p>
     <div id="bossKillLogs"></div>
   </div>
-  <div id="bossAdminPanel" class="panel">
+  <div id="bossAdminPanel" class="panel hide">
     <h3>👹 보스 추가 등록 <span class="pill">고유관리자·운영자</span></h3>
     <div class="row">
       <input id="bn" placeholder="보스 이름">
@@ -185,7 +185,7 @@ textarea{min-height:85px}
   </div>
 
   <div id="adminNotice" class="subpage on">
-    <div id="adminNoticeForm" class="panel">
+    <div id="adminNoticeForm" class="panel hide">
       <h3>📢 관리자 공지 작성 <span class="pill">고유관리자·운영자 전용</span></h3>
       <input id="nt" placeholder="공지 제목">
       <textarea id="nb" placeholder="길드원에게 알릴 공지 내용을 입력하세요"></textarea>
@@ -306,7 +306,7 @@ textarea{min-height:85px}
   <div class="panel">
     <h3>🚫 악성유저 IP 차단 (벤) 관리 <span class="pill">고유관리자·운영자</span></h3>
     <p class="muted">유저 벤 시 해당 닉네임은 삭제되고 최근 접속 IP가 차단됩니다. 차단된 IP에서는 새 닉네임 접속도 막히며 접속 중이던 세션은 즉시 종료됩니다.</p>
-    <div id="banDirectBox" class="row" style="margin-bottom:8px">
+    <div id="banDirectBox" class="row hide" style="margin-bottom:8px">
       <input id="banIpInput" placeholder="차단할 IP 직접 입력 (예: 123.45.67.89)" maxlength="45">
       <button type="button" class="red" onclick="banIpByInput()">IP 벤</button>
     </div>
@@ -393,12 +393,15 @@ function participantsFromMeta(meta){
 const SESSION_STORAGE_KEY='tyr_active_session_v1';
 function saveSession(){
   try{
-    if(!nick){localStorage.removeItem(SESSION_STORAGE_KEY);return;}
-    localStorage.setItem(SESSION_STORAGE_KEY,JSON.stringify({nick,token,role,guildKey,selectedGuild,ts:Date.now()}));
+    if(!nick){localStorage.removeItem(SESSION_STORAGE_KEY);sessionStorage.removeItem(SESSION_STORAGE_KEY);return;}
+    const payload=JSON.stringify({nick,token,role,guildKey,selectedGuild,ts:Date.now()});
+    localStorage.setItem(SESSION_STORAGE_KEY,payload);
+    sessionStorage.setItem(SESSION_STORAGE_KEY,payload);
   }catch(_){}
 }
 function clearSession(){
   try{localStorage.removeItem(SESSION_STORAGE_KEY);}catch(_){}
+  try{sessionStorage.removeItem(SESSION_STORAGE_KEY);}catch(_){}
 }
 const localKeyPrefix='tyr_sync_cache_';
 const ONLINE_WINDOW_MS=90000;
@@ -430,6 +433,36 @@ function isUserActiveOperator(userName){
   return inAdmins && grAt > revAt;
 }
 
+function resetUiToLoginScreen(savedNick, savedGuild, message){
+  nick='';
+  token='';
+  role='member';
+  const lp=document.getElementById('loginPw');
+  if(lp)lp.value='';
+  const roleSel=document.getElementById('loginRoleType');
+  if(roleSel){roleSel.value='member';toggleLoginPw();}
+  const nickInp=document.getElementById('nick');
+  if(nickInp&&savedNick)nickInp.value=savedNick;
+  const gSel=document.getElementById('guildChoice');
+  if(gSel&&savedGuild)gSel.value=savedGuild;
+  document.querySelectorAll('.page').forEach(x=>x.classList.remove('on'));
+  const firstPage=document.getElementById('home');
+  if(firstPage)firstPage.classList.add('on');
+  document.querySelectorAll('.tabs button').forEach((btn,idx)=>{
+    btn.classList.toggle('active',idx===0);
+  });
+  const bossAdminPanel=document.getElementById('bossAdminPanel');
+  if(bossAdminPanel)bossAdminPanel.classList.add('hide');
+  const adminForm=document.getElementById('adminNoticeForm');
+  if(adminForm)adminForm.classList.add('hide');
+  const banDirectBox=document.getElementById('banDirectBox');
+  if(banDirectBox)banDirectBox.classList.add('hide');
+  document.getElementById('app').classList.add('hide');
+  document.getElementById('login').classList.remove('hide');
+  syncOwnerSetupBox();
+  if(message)toast(message);
+}
+
 function forceOneTimeLogoutOnOpRevoked(){
   if(forcingLogout||!nick)return false;
   forcingLogout=true;
@@ -443,21 +476,7 @@ function forceOneTimeLogoutOnOpRevoked(){
     if(db){
       db.from('guild_state').upsert({guild_key:guildKey,data:st}).catch(()=>{});
     }
-    nick='';
-    token='';
-    role='member';
-    const lp=document.getElementById('loginPw');
-    if(lp)lp.value='';
-    const roleSel=document.getElementById('loginRoleType');
-    if(roleSel){roleSel.value='member';toggleLoginPw();}
-    const nickInp=document.getElementById('nick');
-    if(nickInp)nickInp.value=savedNick;
-    const gSel=document.getElementById('guildChoice');
-    if(gSel)gSel.value=savedGuild;
-    document.getElementById('app').classList.add('hide');
-    document.getElementById('login').classList.remove('hide');
-    syncOwnerSetupBox();
-    toast('ℹ️ 운영자 권한이 해제되어 자동 로그아웃되었습니다. 다시 로그인해 주세요.');
+    resetUiToLoginScreen(savedNick,savedGuild,'ℹ️ 운영자 권한이 해제되어 자동 로그아웃되었습니다. 다시 로그인해 주세요.');
     return true;
   }finally{
     forcingLogout=false;
@@ -480,6 +499,8 @@ function syncCurrentUserRole(notifyOnDemote=false){
         return forceOneTimeLogoutOnOpRevoked();
       }
       clearSession();
+      resetUiToLoginScreen(nick,selectedGuild,'ℹ️ 운영자 권한이 해제되어 자동 로그아웃되었습니다. 다시 로그인해 주세요.');
+      return true;
     }
   }else{
     if(isUserActiveOperator(nick) && token==='local-op'){
@@ -799,7 +820,7 @@ function applyLoggedInUI(){
 
 async function restoreSessionIfExists(){
   try{
-    const raw=localStorage.getItem(SESSION_STORAGE_KEY);
+    const raw=sessionStorage.getItem(SESSION_STORAGE_KEY)||localStorage.getItem(SESSION_STORAGE_KEY);
     if(!raw)return;
     const saved=JSON.parse(raw);
     if(!saved||!saved.nick)return;
@@ -811,19 +832,18 @@ async function restoreSessionIfExists(){
     if(!nick)return;
 
     ensureMemberRegistered(nick,selectedGuild);
-    syncCurrentUserRole(false);
+    if(syncCurrentUserRole(true))return;
     applyLoggedInUI();
     render();
 
     if(!ensureSupabaseClient())initSupabase();
     await fetchClientIp();
     if(db){await pullAndMergeServerState()}
+    if(!nick)return;
     const ipBanRestore=getBannedIpInfo(myClientIp);
     if(ipBanRestore){
       clearSession();
-      nick='';token='';role='member';
-      document.getElementById('app').classList.add('hide');
-      document.getElementById('login').classList.remove('hide');
+      resetUiToLoginScreen(nick,selectedGuild,'🚫 차단(벤)된 IP입니다.');
       return;
     }
     if(db){
@@ -844,6 +864,7 @@ async function restoreSessionIfExists(){
     }
     ensureMemberRegistered(nick,selectedGuild);
     saveLocal();
+    if(!nick)return;
     saveSession();
     await pushStateToServer();
     if(db)await startRealtime();
@@ -869,6 +890,7 @@ function startHeartbeat(){
       await pullAndMergeServerState();
       if(!nick)return;
     }
+    if(syncCurrentUserRole(true))return;
     ensureMemberRegistered(nick,selectedGuild);
     saveSession();
     if(db){
@@ -876,7 +898,7 @@ function startHeartbeat(){
     }else{
       saveLocal();
     }
-  },5000);
+  },3000);
 }
 function stopHeartbeat(){
   if(heartbeatTimer){clearInterval(heartbeatTimer);heartbeatTimer=null}
@@ -1023,7 +1045,7 @@ async function verifyRoleOnLogin(roleType,pw,uPw){
     if(db){
       try{
         let {data,error}=await db.rpc('guild_admin_login',{p_guild_key:guildKey,p_nickname:nick,p_password:pw});
-        if(!error&&data){token=data;role='operator';if(!st.admins.includes(nick))st.admins.push(nick);return true}
+        if(!error&&data&&isUserActiveOperator(nick)){token=data;role='operator';if(!st.admins.includes(nick))st.admins.push(nick);return true}
       }catch(_){}
     }
     if(isAssignedOp && opPw===pw){role='operator';token='local-op';return true}
@@ -1113,6 +1135,7 @@ async function enter(){
 async function authAdmin(){
   if(role==='owner'||role==='operator')return toast('이미 관리자/운영자 권한이 활성화되어 있습니다');
   if(db)await pullAndMergeServerState();
+  if(!nick)return;
   let pw=prompt('운영자 비밀번호를 입력하세요');
   if(!pw)return;
   if(db){
@@ -1179,36 +1202,54 @@ async function pushStateToServer(){
 
 async function writeState(){
   saveLocal();
+  if(!nick)return;
   await pushStateToServer();
 }
 
 function leave(){
+  const prevNick=nick;
+  const prevGuild=selectedGuild||'폭군';
   clearSession();
   stopHeartbeat();
-  if(nick&&st.lastSeen&&st.lastSeen[nick]){delete st.lastSeen[nick];saveLocal();pushStateToServer()}
-  nick='';token='';role='member';
-  document.getElementById('loginPw').value='';
-  document.getElementById('app').classList.add('hide');
-  document.getElementById('login').classList.remove('hide');
-  syncOwnerSetupBox();
+  if(prevNick&&st.lastSeen&&st.lastSeen[prevNick]){
+    delete st.lastSeen[prevNick];
+    try{localStorage.setItem(cacheKey(),JSON.stringify(st));}catch(_){}
+    pushStateToServer();
+  }
+  resetUiToLoginScreen(prevNick,prevGuild,'');
 }
 function show(id,btn){if(syncCurrentUserRole(true))return;document.querySelectorAll('.page').forEach(x=>x.classList.remove('on'));document.getElementById(id).classList.add('on');document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));btn?.classList.add('active');render()}
-function showBoard(id,btn){document.querySelectorAll('#notice .subpage').forEach(x=>x.classList.remove('on'));document.getElementById(id).classList.add('on');document.querySelectorAll('#notice .subtabs button').forEach(x=>{x.classList.remove('active');x.classList.add('secondary')});btn?.classList.remove('secondary');btn?.classList.add('active');render()}
-function showLootMode(id,btn){document.querySelectorAll('#loot .subpage').forEach(x=>x.classList.remove('on'));document.getElementById(id).classList.add('on');document.querySelectorAll('#loot .subtabs button').forEach(x=>{x.classList.remove('active');x.classList.add('secondary')});btn?.classList.remove('secondary');btn?.classList.add('active');render()}
+function showBoard(id,btn){if(syncCurrentUserRole(true))return;document.querySelectorAll('#notice .subpage').forEach(x=>x.classList.remove('on'));document.getElementById(id).classList.add('on');document.querySelectorAll('#notice .subtabs button').forEach(x=>{x.classList.remove('active');x.classList.add('secondary')});btn?.classList.remove('secondary');btn?.classList.add('active');render()}
+function showLootMode(id,btn){if(syncCurrentUserRole(true))return;document.querySelectorAll('#loot .subpage').forEach(x=>x.classList.remove('on'));document.getElementById(id).classList.add('on');document.querySelectorAll('#loot .subtabs button').forEach(x=>{x.classList.remove('active');x.classList.add('secondary')});btn?.classList.remove('secondary');btn?.classList.add('active');render()}
 function roleLabel(){
   syncCurrentUserRole(false);
   return role==='owner'?'👑 고유관리자':role==='operator'?'🛡 운영자':'👤 일반 길드원';
 }
 function canAdmin(){
-  syncCurrentUserRole(true);
-  if(role==='owner')return true;
-  if(role==='operator' && isUserActiveOperator(nick))return true;
+  if(!nick)return false;
+  if(role==='owner'){
+    return !(st.owner && st.owner!==nick);
+  }
+  if(role==='operator'){
+    if(!isUserActiveOperator(nick)){
+      forceOneTimeLogoutOnOpRevoked();
+      return false;
+    }
+    return true;
+  }
   return false;
+}
+async function verifyAdminAction(){
+  if(!nick)return false;
+  if(role==='operator'&&db){
+    await pullAndMergeServerState();
+    if(!nick)return false;
+  }
+  return canAdmin();
 }
 
 async function addBoss(){
-  if(db)await pullAndMergeServerState();
-  if(!canAdmin())return toast('고유관리자 또는 운영자 권한이 필요합니다');
+  if(!(await verifyAdminAction()))return toast('고유관리자 또는 운영자 권한이 필요합니다');
   let n=bn.value.trim(),h=+bc.value;
   if(!n||h<=0)return toast('보스명과 쿨타임을 입력하세요');
   if((st.bosses||[]).some(b=>b.name===n))return toast('이미 등록된 보스 이름입니다');
@@ -1218,8 +1259,7 @@ async function addBoss(){
   toast('👹 '+n+' 보스가 등록되었습니다');
 }
 async function restoreDefaultBosses(){
-  if(db)await pullAndMergeServerState();
-  if(!canAdmin())return toast('고유관리자 또는 운영자 권한이 필요합니다');
+  if(!(await verifyAdminAction()))return toast('고유관리자 또는 운영자 권한이 필요합니다');
   const added=ensureDefaultBosses();
   if(!added)return toast('기본 7종 보스가 모두 등록되어 있습니다');
   await writeState();
@@ -1228,6 +1268,7 @@ async function restoreDefaultBosses(){
 async function endBoss(id){
   if(!nick)return toast('로그인 후 이용할 수 있습니다');
   if(db)await pullAndMergeServerState();
+  if(!nick)return;
   let b=(st.bosses||[]).find(x=>x.id===id);
   if(!b)return;
   const curMeta=getNormalizedParticipantMeta(b);
@@ -1258,8 +1299,7 @@ async function endBoss(id){
   await writeState();
 }
 async function delBossLog(id){
-  if(db)await pullAndMergeServerState();
-  if(!canAdmin())return toast('고유관리자 또는 운영자만 기록을 삭제할 수 있습니다');
+  if(!(await verifyAdminAction()))return toast('고유관리자 또는 운영자만 기록을 삭제할 수 있습니다');
   st.bossLogs=(st.bossLogs||[]).filter(x=>x.id!==id);
   await writeState();
   toast('처치 기록이 삭제되었습니다');
@@ -1301,12 +1341,12 @@ async function toggleMyBossJoin(id,bossName){
       refreshed.participants=participantsFromMeta(rMeta);
     }
     saveLocal();
+    if(!nick)return;
     await pushStateToServer();
   }
 }
 async function deleteBoss(id){
-  if(db)await pullAndMergeServerState();
-  if(!canAdmin())return toast('고유관리자 또는 운영자 권한이 필요합니다');
+  if(!(await verifyAdminAction()))return toast('고유관리자 또는 운영자 권한이 필요합니다');
   let b=(st.bosses||[]).find(x=>x.id===id);
   if(b&&DEFAULT_ELANCIA_BOSSES.some(d=>d.name===b.name)){
     return toast('기본 7종 보스는 삭제할 수 없습니다');
@@ -1353,15 +1393,15 @@ function bossHTML(b){
   </div>`;
 }
 
-async function postNotice(){if(db)await pullAndMergeServerState();if(!canAdmin())return toast('관리자 공지는 고유관리자·운영자만 작성할 수 있습니다');let t=nt.value.trim(),b=nb.value.trim();if(!t||!b)return toast('공지 제목과 내용을 입력하세요');st.notices.unshift({id:Date.now(),title:t,body:b,important:ni.checked,author:nick,authorRole:roleLabel(),time:Date.now()});nt.value='';nb.value='';ni.checked=false;await writeState();toast('관리자 공지가 등록되었습니다');notifyAll(t,b)}
-async function delNotice(id){if(db)await pullAndMergeServerState();if(!canAdmin())return toast('고유관리자 또는 운영자 권한이 필요합니다');st.notices=st.notices.filter(x=>x.id!==id);await writeState()}
+async function postNotice(){if(!(await verifyAdminAction()))return toast('관리자 공지는 고유관리자·운영자만 작성할 수 있습니다');let t=nt.value.trim(),b=nb.value.trim();if(!t||!b)return toast('공지 제목과 내용을 입력하세요');st.notices.unshift({id:Date.now(),title:t,body:b,important:ni.checked,author:nick,authorRole:roleLabel(),time:Date.now()});nt.value='';nb.value='';ni.checked=false;await writeState();toast('관리자 공지가 등록되었습니다');notifyAll(t,b)}
+async function delNotice(id){if(!(await verifyAdminAction()))return toast('고유관리자 또는 운영자 권한이 필요합니다');st.notices=st.notices.filter(x=>x.id!==id);await writeState()}
 
-async function postBoard(){let t=bt.value.trim(),b=bb.value.trim();if(!t||!b)return toast('게시글 제목과 내용을 입력하세요');st.boards=st.boards||[];st.boards.unshift({id:Date.now(),title:t,body:b,author:nick,guild:selectedGuild,time:Date.now()});bt.value='';bb.value='';await writeState();toast('게시글이 등록되었습니다')}
-async function delBoard(id,author){if(db)await pullAndMergeServerState();if(!canAdmin()&&author!==nick)return toast('본인 글 또는 관리자만 삭제할 수 있습니다');st.boards=(st.boards||[]).filter(x=>x.id!==id);await writeState()}
+async function postBoard(){if(syncCurrentUserRole(true))return;let t=bt.value.trim(),b=bb.value.trim();if(!t||!b)return toast('게시글 제목과 내용을 입력하세요');st.boards=st.boards||[];st.boards.unshift({id:Date.now(),title:t,body:b,author:nick,guild:selectedGuild,time:Date.now()});bt.value='';bb.value='';await writeState();toast('게시글이 등록되었습니다')}
+async function delBoard(id,author){const hasAdm=await verifyAdminAction();if(!nick)return;if(!hasAdm&&author!==nick)return toast('본인 글 또는 관리자만 삭제할 수 있습니다');st.boards=(st.boards||[]).filter(x=>x.id!==id);await writeState()}
 
-async function postRequest(){let cat=rtCategory.value,t=rt.value.trim(),b=rb.value.trim();if(!t||!b)return toast('요청 제목과 내용을 입력하세요');st.requests=st.requests||[];st.requests.unshift({id:Date.now(),category:cat,title:t,body:b,author:nick,guild:selectedGuild,done:false,time:Date.now()});rt.value='';rb.value='';await writeState();toast('업데이트 요청이 접수되었습니다')}
-async function toggleRequestDone(id){if(db)await pullAndMergeServerState();if(!canAdmin())return toast('고유관리자 또는 운영자만 처리 상태를 변경할 수 있습니다');let r=(st.requests||[]).find(x=>x.id===id);if(r){r.done=!r.done;await writeState()}}
-async function delRequest(id,author){if(db)await pullAndMergeServerState();if(!canAdmin()&&author!==nick)return toast('본인 요청 또는 관리자만 삭제할 수 있습니다');st.requests=(st.requests||[]).filter(x=>x.id!==id);await writeState()}
+async function postRequest(){if(syncCurrentUserRole(true))return;let cat=rtCategory.value,t=rt.value.trim(),b=rb.value.trim();if(!t||!b)return toast('요청 제목과 내용을 입력하세요');st.requests=st.requests||[];st.requests.unshift({id:Date.now(),category:cat,title:t,body:b,author:nick,guild:selectedGuild,done:false,time:Date.now()});rt.value='';rb.value='';await writeState();toast('업데이트 요청이 접수되었습니다')}
+async function toggleRequestDone(id){if(!(await verifyAdminAction()))return toast('고유관리자 또는 운영자만 처리 상태를 변경할 수 있습니다');let r=(st.requests||[]).find(x=>x.id===id);if(r){r.done=!r.done;await writeState()}}
+async function delRequest(id,author){const hasAdm=await verifyAdminAction();if(!nick)return;if(!hasAdm&&author!==nick)return toast('본인 요청 또는 관리자만 삭제할 수 있습니다');st.requests=(st.requests||[]).filter(x=>x.id!==id);await writeState()}
 
 async function sendChat(){
   if(!nick)return toast('로그인 후 채팅을 이용할 수 있습니다');
@@ -1394,8 +1434,7 @@ async function sendChat(){
 function notifyAll(t,b){if(typeof Notification!=='undefined'&&Notification.permission==='granted')new Notification('폭군 길드 공지',{body:t+': '+b})}
 function askNotify(){if(!('Notification'in window))return toast('알림 미지원');Notification.requestPermission().then(x=>toast('알림 권한: '+x))}
 async function resetUserPassword(n){
-  if(db)await pullAndMergeServerState();
-  if(!canAdmin())return toast('관리자 권한이 필요합니다');
+  if(!(await verifyAdminAction()))return toast('관리자 권한이 필요합니다');
   if(n===st.owner)return toast('고유관리자 비밀번호는 초기화할 수 없습니다');
   if(!confirm(n+' 님의 비밀번호를 초기화할까요? 다시 로그인할 때 새 비밀번호를 설정할 수 있습니다.'))return;
   const now=Date.now()+1;
@@ -1444,8 +1483,7 @@ async function deleteMemberRecord(n,ts){
 }
 
 async function banUser(n){
-  if(db)await pullAndMergeServerState();
-  if(!canAdmin())return toast('고유관리자 또는 운영자 권한이 필요합니다');
+  if(!(await verifyAdminAction()))return toast('고유관리자 또는 운영자 권한이 필요합니다');
   if(!n)return;
   if(n===st.owner)return toast('고유관리자는 차단(벤)할 수 없습니다');
   const targetIp=normalizeIp((st.memberIps||{})[n]||'');
@@ -1464,8 +1502,7 @@ async function banUser(n){
 }
 
 async function unbanIp(ip){
-  if(db)await pullAndMergeServerState();
-  if(!canAdmin())return toast('고유관리자 또는 운영자 권한이 필요합니다');
+  if(!(await verifyAdminAction()))return toast('고유관리자 또는 운영자 권한이 필요합니다');
   const norm=normalizeIp(ip);
   if(!norm)return;
   if(!confirm('IP ('+norm+') 의 차단을 해제할까요?'))return;
@@ -1478,8 +1515,7 @@ async function unbanIp(ip){
 }
 
 async function banIpByInput(){
-  if(db)await pullAndMergeServerState();
-  if(!canAdmin())return toast('고유관리자 또는 운영자 권한이 필요합니다');
+  if(!(await verifyAdminAction()))return toast('고유관리자 또는 운영자 권한이 필요합니다');
   const inp=document.getElementById('banIpInput');
   if(!inp)return;
   const targetIp=normalizeIp(inp.value);
@@ -1499,8 +1535,7 @@ async function banIpByInput(){
 }
 
 async function removeMember(n){
-  if(db)await pullAndMergeServerState();
-  if(!canAdmin())return toast('고유관리자 또는 운영자 권한이 필요합니다');
+  if(!(await verifyAdminAction()))return toast('고유관리자 또는 운영자 권한이 필요합니다');
   if(n===st.owner)return toast('고유관리자는 삭제할 수 없습니다');
   if(confirm(n+' 님의 모든 정보를 삭제할까요?')){
     await deleteMemberRecord(n,Date.now());
@@ -1707,8 +1742,7 @@ async function runQuickLoot(){
 }
 
 async function delQuickLootLog(id){
-  if(db)await pullAndMergeServerState();
-  if(!canAdmin())return toast('고유관리자 또는 운영자만 기록을 삭제할 수 있습니다');
+  if(!(await verifyAdminAction()))return toast('고유관리자 또는 운영자만 기록을 삭제할 수 있습니다');
   st.quickLootHistory=(st.quickLootHistory||[]).filter(x=>x.id!==id);
   await writeState();
   toast('빠른분배 기록이 삭제되었습니다');
@@ -2135,7 +2169,7 @@ setInterval(()=>{if(!document.getElementById('app')?.classList.contains('hide'))
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='visible'&&nick&&db){
     ensureMemberRegistered(nick,selectedGuild);
-    pullAndMergeServerState().then(()=>{if(nick)return pushStateToServer();}).then(()=>{if(nick)render();});
+    pullAndMergeServerState().then(()=>{if(!nick)return;return pushStateToServer();}).then(()=>{if(nick)render();});
   }
 });
 

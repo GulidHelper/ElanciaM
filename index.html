@@ -112,7 +112,7 @@
     </div>
     <h2>길드 입장 및 권한 로그인</h2>
     <p class="muted">소속 길드를 선택하고 닉네임을 입력하면 별도 추가 절차 없이 즉시 길드원으로 등록·입장됩니다. 고유관리자 또는 지정된 운영자는 아래에서 비밀번호를 입력해 바로 로그인하세요.</p>
-    <select id="guildChoice"><option value="폭군">⚔️ 폭군</option></select>
+    <select id="guildChoice" onchange="onGuildChoiceChange()"><option value="폭군">⚔️ 폭군</option></select>
     <input id="nick" placeholder="게임 닉네임" maxlength="24">
     <select id="loginRoleType" onchange="toggleLoginPw()">
       <option value="member">👤 일반 길드원 입장 (로그인 시 자동 길드원 확정)</option>
@@ -136,7 +136,7 @@
         <input id="reqGuildName" placeholder="등록할 길드명 (예: 신화길드)" maxlength="24">
         <input id="reqApplicantNick" placeholder="신청자 닉네임" maxlength="24">
         <input id="reqNote" placeholder="길드 소개 또는 요청 메모 (선택)" maxlength="80">
-        <button type="button" style="width:100%;margin-top:6px" onclick="submitGuildRequest()">등록 신청 제출</button>
+        <button id="submitGuildReqBtn" type="button" style="width:100%;margin-top:6px" onclick="submitGuildRequest()">등록 신청 제출</button>
       </div>
     </div>
   </div>
@@ -459,10 +459,11 @@ let ladderBusy = false;
 let guildKey = '공통';
 let selectedGuild = PRIMARY_GUILD;
 let entering = false;
+let submittingGuildReq = false;
 let presenceChannel = null;
 let broadcastChannel = null;
 let heartbeatTimer = null;
-let serverResetDone = false;
+let loginPollTimer = null;
 let forcingLogout = false;
 let _monoTs = 0;
 
@@ -590,6 +591,14 @@ function toggleLoginPw(){
   }
 }
 
+function onGuildChoiceChange(){
+  const sel = document.getElementById('guildChoice');
+  if(sel && sel.value){
+    selectedGuild = normalizeGuildName(sel.value) || PRIMARY_GUILD;
+    setConnectionStatus('연동 준비 완료 · ' + selectedGuild + ' 길드');
+  }
+}
+
 function getAvailableGuilds(){
   const removedMap = st.removedGuilds || {};
   const list = [PRIMARY_GUILD];
@@ -609,7 +618,7 @@ function renderGuildOptions(preferred){
   const sel = document.getElementById('guildChoice');
   if(!sel) return;
   const list = getAvailableGuilds();
-  const normPref = normalizeGuildName(preferred || selectedGuild || PRIMARY_GUILD);
+  const normPref = normalizeGuildName(preferred || sel.value || selectedGuild || PRIMARY_GUILD);
   sel.innerHTML = list.map(g => {
     const prefix = g === PRIMARY_GUILD ? '⚔️ ' : '🏰 ';
     return '<option value="' + esc(g) + '">' + prefix + esc(g) + '</option>';
@@ -648,6 +657,7 @@ function toggleGuildRequestBox(){
 }
 
 async function submitGuildRequest(){
+  if(submittingGuildReq) return;
   const gNameRaw = (document.getElementById('reqGuildName') && document.getElementById('reqGuildName').value) || '';
   const appRaw = (document.getElementById('reqApplicantNick') && document.getElementById('reqApplicantNick').value) || '';
   const noteRaw = (document.getElementById('reqNote') && document.getElementById('reqNote').value) || '';
@@ -660,57 +670,68 @@ async function submitGuildRequest(){
   if(!gName) return toast('등록할 길드명을 입력하세요');
   if(!applicant) return toast('신청자 닉네임을 입력하세요');
 
-  ensureSupabaseClient();
-  if(db){
-    try{
-      const resp = await db.from('guild_state').select('data').eq('guild_key', guildKey).maybeSingle();
-      if(!resp.error && resp.data && resp.data.data){
-        st = mergeGuildState(st, resp.data.data);
-      }
-    }catch(_){}
+  submittingGuildReq = true;
+  const btn = document.getElementById('submitGuildReqBtn');
+  if(btn) btn.disabled = true;
+
+  try{
+    ensureSupabaseClient();
+    ensureBroadcastChannel();
+    if(db){
+      try{
+        const resp = await db.from('guild_state').select('data').eq('guild_key', guildKey).maybeSingle();
+        if(!resp.error && resp.data && resp.data.data){
+          st = mergeGuildState(st, resp.data.data);
+          renderGuildOptions(selectedGuild);
+        }
+      }catch(_){}
+    }
+
+    const activeGuilds = getAvailableGuilds().map(x => x.toLowerCase());
+    if(activeGuilds.includes(gName.toLowerCase())){
+      return toast('이미 등록된 길드입니다');
+    }
+
+    st.guildRequests = st.guildRequests || [];
+    const dupPending = st.guildRequests.some(r => r.status === 'pending' && String(r.guildName || '').trim().toLowerCase() === gName.toLowerCase());
+    if(dupPending){
+      return toast('이미 승인 대기 중인 길드 등록 요청입니다');
+    }
+
+    const wasRemoved = Boolean((st.removedGuilds || {})[gName]);
+    const reqId = nextMonoTs();
+    st.guildRequests.unshift({
+      id: reqId,
+      guildName: gName,
+      applicant: applicant,
+      note: note,
+      reRequest: wasRemoved,
+      status: 'pending',
+      time: Date.now()
+    });
+    st.guildRequests = st.guildRequests.slice(0, 150);
+
+    try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
+    if(db){
+      try{
+        await db.from('guild_state').upsert({guild_key: guildKey, data: st});
+        ensureBroadcastChannel();
+        if(broadcastChannel){
+          broadcastChannel.send({type:'broadcast', event:'state_update', payload:{data:st}}).catch(() => {});
+        }
+      }catch(_){}
+    }
+
+    document.getElementById('reqGuildName').value = '';
+    document.getElementById('reqApplicantNick').value = '';
+    document.getElementById('reqNote').value = '';
+    document.getElementById('guildRequestBox').classList.add('hide');
+    render();
+    toast('📝 길드 등록 요청이 즉시 접수되었습니다.');
+  }finally{
+    submittingGuildReq = false;
+    if(btn) btn.disabled = false;
   }
-
-  const activeGuilds = getAvailableGuilds().map(x => x.toLowerCase());
-  if(activeGuilds.includes(gName.toLowerCase())){
-    return toast('이미 등록된 길드입니다');
-  }
-
-  st.guildRequests = st.guildRequests || [];
-  const dupPending = st.guildRequests.some(r => r.status === 'pending' && String(r.guildName || '').trim().toLowerCase() === gName.toLowerCase());
-  if(dupPending){
-    return toast('이미 승인 대기 중인 길드 등록 요청입니다');
-  }
-
-  const wasRemoved = Boolean((st.removedGuilds || {})[gName]);
-  const reqId = nextMonoTs();
-  st.guildRequests.unshift({
-    id: reqId,
-    guildName: gName,
-    applicant: applicant,
-    note: note,
-    reRequest: wasRemoved,
-    status: 'pending',
-    time: Date.now()
-  });
-  st.guildRequests = st.guildRequests.slice(0, 150);
-
-  try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
-  if(db){
-    try{
-      await db.from('guild_state').upsert({guild_key: guildKey, data: st});
-      ensureBroadcastChannel();
-      if(broadcastChannel){
-        await broadcastChannel.send({type:'broadcast', event:'state_update', payload:{data:st}});
-      }
-    }catch(_){}
-  }
-
-  document.getElementById('reqGuildName').value = '';
-  document.getElementById('reqApplicantNick').value = '';
-  document.getElementById('reqNote').value = '';
-  document.getElementById('guildRequestBox').classList.add('hide');
-  render();
-  toast('📝 길드 등록 요청이 접수되었습니다. 고유관리자 승인 후 반영됩니다.');
 }
 
 async function approveGuildRequest(reqId){
@@ -840,6 +861,7 @@ function resetUiToLoginScreen(savedNick, savedGuild, message){
   const loginEl = document.getElementById('login');
   if(appEl) appEl.classList.add('hide');
   if(loginEl) loginEl.classList.remove('hide');
+  startLoginPolling();
   if(message) toast(message);
 }
 
@@ -1211,6 +1233,21 @@ function ensureSupabaseClient(){
   return db;
 }
 
+function startLoginPolling(){
+  if(loginPollTimer) return;
+  loginPollTimer = setInterval(async () => {
+    const appEl = document.getElementById('app');
+    if(appEl && !appEl.classList.contains('hide')) return;
+    if(db){
+      await pullAndMergeServerState();
+    }
+  }, 2000);
+}
+
+function stopLoginPolling(){
+  if(loginPollTimer){ clearInterval(loginPollTimer); loginPollTimer = null; }
+}
+
 function initSupabase(){
   renderGuildOptions(PRIMARY_GUILD);
   setConnectionStatus('서버 연동 확인 중 · 폭군 길드');
@@ -1226,7 +1263,8 @@ function initSupabase(){
     return;
   }
 
-  setConnectionStatus('서버 연동 완료 · 폭군 길드');
+  ensureBroadcastChannel();
+  setConnectionStatus('서버 연동 완료 · ' + selectedGuild + ' 길드');
   try{
     client.from('guild_state').select('data').eq('guild_key', guildKey).maybeSingle()
       .then(resp => {
@@ -1237,7 +1275,6 @@ function initSupabase(){
         if(resp.data && resp.data.data){
           st = mergeGuildState(st, resp.data.data);
           st.ownerPw = FIXED_OWNER_PW;
-          serverResetDone = true;
           renderGuildOptions(selectedGuild);
           if(nick) ensureMemberRegistered(nick, selectedGuild);
           try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
@@ -1250,9 +1287,11 @@ function initSupabase(){
   }catch(_){
     setConnectionStatus('연결 대기 모드 · 바로 입장 가능');
   }
+  startLoginPolling();
 }
 
 function applyLoggedInUI(){
+  stopLoginPolling();
   selectedGuild = normalizeGuildName(selectedGuild) || PRIMARY_GUILD;
   renderGuildOptions(selectedGuild);
   const nickInp = document.getElementById('nick');
@@ -1354,7 +1393,7 @@ function startHeartbeat(){
     }else{
       saveLocal();
     }
-  }, 3000);
+  }, 2500);
 }
 
 function stopHeartbeat(){
@@ -1373,8 +1412,9 @@ function ensureBroadcastChannel(){
       if(payload && payload.data){
         st = mergeGuildState(st, payload.data);
         renderGuildOptions(selectedGuild);
-        if(syncCurrentUserRole(true)) return;
-        saveLocal();
+        if(nick && syncCurrentUserRole(true)) return;
+        try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
+        if(nick) render();
         const el = document.getElementById('syncStatus');
         if(el && el.textContent.indexOf('⚠️') === 0) el.textContent = '● 브로드캐스트 동기화';
       }
@@ -1400,9 +1440,14 @@ async function pullAndMergeServerState(){
     if(resp.data && resp.data.data){
       st = mergeGuildState(st, resp.data.data);
       renderGuildOptions(selectedGuild);
-      if(syncCurrentUserRole(true)) return;
-      if(nick) ensureMemberRegistered(nick, selectedGuild);
-      saveLocal();
+      try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
+      if(nick){
+        if(syncCurrentUserRole(true)) return;
+        ensureMemberRegistered(nick, selectedGuild);
+        saveLocal();
+      }else{
+        render();
+      }
     }
   }catch(_){
     const el = document.getElementById('syncStatus');
@@ -1468,7 +1513,7 @@ async function startRealtime(){
         }
         st = mergeGuildState(st, incoming);
         renderGuildOptions(selectedGuild);
-        if(syncCurrentUserRole(true)) return;
+        if(nick && syncCurrentUserRole(true)) return;
         if(nick) ensureMemberRegistered(nick, selectedGuild);
         saveLocal();
       }
@@ -2531,6 +2576,7 @@ function raidToggle(n){
 }
 
 function render(){
+  renderGuildOptions(selectedGuild);
   const appEl = document.getElementById('app');
   if(!appEl || appEl.classList.contains('hide') || !nick) return;
   if(syncCurrentUserRole(true)) return;
@@ -2790,11 +2836,15 @@ setInterval(() => {
 }, 15000);
 
 document.addEventListener('visibilitychange', () => {
-  if(document.visibilityState === 'visible' && nick && db){
-    ensureMemberRegistered(nick, selectedGuild);
-    pullAndMergeServerState()
-      .then(() => { if(nick) return pushStateToServer(); })
-      .then(() => { if(nick) render(); });
+  if(document.visibilityState === 'visible'){
+    if(db){
+      pullAndMergeServerState().then(() => {
+        if(nick){
+          ensureMemberRegistered(nick, selectedGuild);
+          return pushStateToServer().then(() => render());
+        }
+      });
+    }
   }
 });
 

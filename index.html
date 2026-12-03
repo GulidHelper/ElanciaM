@@ -89,6 +89,7 @@
     .subtabs button{font-size:12px;padding:10px 4px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .subpage{display:none}.subpage.on{display:block}
     .badge-req{display:inline-flex;align-items:center;background:#3d2f52;color:#e2c6ff;border:1px solid #72559e;border-radius:6px;padding:2px 6px;font-size:11px;white-space:nowrap}
+    .badge-report{display:inline-flex;align-items:center;background:#522534;color:#ffc4d2;border:1px solid #9e4764;border-radius:6px;padding:2px 6px;font-size:11px;white-space:nowrap}
     .badge-done{display:inline-flex;align-items:center;background:#185240;color:#c7ffed;border-radius:6px;padding:2px 6px;font-size:11px;white-space:nowrap}
     .chat-box{max-height:380px;overflow-y:auto;padding:12px 14px;background:#0d1728;border:1px solid #2a3a57;border-radius:12px;margin:8px 0}
     .chat-line{padding:7px 0;border-bottom:1px solid rgba(156,171,196,.12)}
@@ -106,8 +107,10 @@
     .bottom{color:#687894;text-align:center;font-size:11px;padding:20px}
 
     /* 판매 구매 게시판 메인 허브 UI 스타일 */
-    .hub-top-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:6px 0 12px}
-    .hub-top-nav button{padding:11px 8px;font-size:14px;border-radius:12px;margin:0}
+    .hub-status-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 4px 2px}
+    .live-login-badge{display:inline-flex;align-items:center;gap:6px;background:#102926;border:1px solid #27695c;color:#9ff2d3;border-radius:10px;padding:7px 11px;font-size:12px;font-weight:800;white-space:nowrap}
+    .hub-top-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 12px}
+    .hub-top-nav button{padding:12px 10px;font-size:14px;border-radius:12px;margin:0}
     .hub-hero-banner{background:linear-gradient(135deg,#172a52 0%,#1f3f7a 52%,#111e38 100%);border:1px solid #3c5d99;border-radius:16px;padding:18px 16px;margin:10px 0;box-shadow:0 8px 20px rgba(0,0,0,.32)}
     .hub-hero-title{font-size:20px;font-weight:900;color:#ffffff;margin:0 0 6px;letter-spacing:-0.3px}
     .hub-hero-sub{font-size:13px;color:#dbeafe;margin:0;line-height:1.5}
@@ -117,19 +120,21 @@
     .hub-card-title{font-size:15px;font-weight:900;color:#ffffff;display:block;margin-bottom:3px}
     .hub-card-desc{font-size:11px;color:#cbd5e1;display:block;font-weight:500}
     .hub-card-arrow{width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center;font-size:13px;flex:0 0 26px;color:#fff}
-    .market-board-box{background:#151f33;border:1px solid #2a3a57;border-radius:15px;padding:13px;margin:12px 0}
-    .market-board-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+    .market-board-box{background:#151f33;border:1px solid #2a3a57;border-radius:15px;padding:14px;margin:12px 0}
+    .market-board-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+    .btn-refresh-lg{padding:11px 16px!important;font-size:14px!important;border-radius:11px!important}
+    .btn-write-lg{padding:12px 18px!important;font-size:15px!important;border-radius:11px!important}
     .market-table-wrap{overflow-x:auto;border-radius:11px;border:1px solid #273754;background:#0d1728}
-    .market-table{width:100%;border-collapse:collapse;font-size:13px;min-width:540px}
+    .market-table{width:100%;border-collapse:collapse;font-size:13px;min-width:520px}
     .market-table th{background:#1b2942;color:#cbd5e1;font-weight:800;padding:10px 8px;text-align:center;border-bottom:1px solid #2e4061;white-space:nowrap}
     .market-table td{padding:10px 8px;border-bottom:1px solid #1e2c45;text-align:center;color:#f3f5fb;vertical-align:middle}
     .market-table tr:last-child td{border-bottom:0}
     .market-table tr:hover{background:#132038;cursor:pointer}
-    .market-title-cell{text-align:left!important;font-weight:700;max-width:220px}
+    .market-title-cell{text-align:left!important;font-weight:700}
     .market-price-cell{font-weight:800;color:#ffd66e;white-space:nowrap}
-    .status-badge-sell{display:inline-block;padding:3px 8px;border-radius:99px;font-size:11px;font-weight:800;background:#134233;color:#8ddfbd;border:1px solid #2b7a60;white-space:nowrap}
-    .status-badge-buy{display:inline-block;padding:3px 8px;border-radius:99px;font-size:11px;font-weight:800;background:#1b3863;color:#93c5fd;border:1px solid #3b6db5;white-space:nowrap}
-    .status-badge-done{display:inline-block;padding:3px 8px;border-radius:99px;font-size:11px;font-weight:800;background:#2c3342;color:#94a3b8;border:1px solid #475569;white-space:nowrap}
+    .status-badge-sell{display:inline-block;padding:2px 7px;border-radius:99px;font-size:10px;font-weight:800;background:#134233;color:#8ddfbd;border:1px solid #2b7a60;white-space:nowrap;margin-right:4px}
+    .status-badge-buy{display:inline-block;padding:2px 7px;border-radius:99px;font-size:10px;font-weight:800;background:#1b3863;color:#93c5fd;border:1px solid #3b6db5;white-space:nowrap;margin-right:4px}
+    .status-badge-done{display:inline-block;padding:2px 7px;border-radius:99px;font-size:10px;font-weight:800;background:#2c3342;color:#94a3b8;border:1px solid #475569;white-space:nowrap;margin-right:4px}
     .guild-verified-tag{display:inline-flex;align-items:center;background:#3a2c12;color:#ffd66e;border:1px solid #b5892e;border-radius:6px;padding:1px 5px;font-size:10px;font-weight:800;margin-left:4px;vertical-align:middle}
     .hub-footer-banner{background:linear-gradient(90deg,#132342 0%,#1f3b6e 50%,#132342 100%);border:1px solid #35568f;border-radius:14px;padding:13px 14px;text-align:center;font-size:13px;font-weight:800;color:#e2e8f0;margin-top:14px}
 
@@ -162,14 +167,19 @@
       </div>
     </div>
     <div class="brand-user">
-      <button type="button" class="secondary" onclick="openNoticeGuideModal(true)" style="font-size:12px;padding:8px 10px">📢 이용 안내</button>
       <button type="button" id="hubGuildLoginBtn" onclick="openGuildEntry()">👑 길드 로그인 &gt;</button>
+      <button type="button" class="secondary" onclick="openNoticeGuideModal(true)" style="font-size:12px;padding:8px 11px">📢 이용 안내</button>
     </div>
   </header>
 
+  <div class="hub-status-bar">
+    <span id="hubLiveLoginCount" class="live-login-badge">🟢 실시간접속자 : 0명</span>
+    <span class="muted" id="hubSyncLabel">실시간 동기화 대기중</span>
+  </div>
+
   <nav class="hub-top-nav">
     <button type="button" class="active" onclick="focusMarketBoard()">🛒 판매 구매 게시판</button>
-    <button type="button" class="secondary" onclick="openGuildEntry()">🛡 길드관리</button>
+    <button type="button" class="secondary" onclick="openInquiryModal()">📩 문의하기</button>
   </nav>
 
   <div class="hub-hero-banner">
@@ -200,9 +210,9 @@
         <b style="font-size:16px">📋 판매 구매 게시판</b>
         <span class="pill" id="marketTotalCount">0건</span>
       </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <button type="button" class="secondary" onclick="refreshMarketPosts()">🔄 새로고침</button>
-        <button type="button" onclick="openMarketWriteModal()">+ 게시글 등록</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button type="button" class="secondary btn-refresh-lg" onclick="refreshMarketPosts()">🔄 새로고침</button>
+        <button type="button" class="btn-write-lg" onclick="openMarketWriteModal()">+ 게시글 등록</button>
       </div>
     </div>
 
@@ -213,13 +223,16 @@
     </div>
 
     <div class="row" style="margin-bottom:8px">
-      <select id="marketServerFilter" style="flex:0 0 115px;width:115px;margin:0" onchange="renderMarketBoard()">
+      <select id="marketServerFilter" style="flex:0 0 132px;width:132px;margin:0" onchange="renderMarketBoard()">
         <option value="ALL">전체 서버</option>
-        <option value="엘">서버 엘</option>
+        <option value="엘">엘</option>
         <option value="로랜시아">로랜시아</option>
-        <option value="기타">기타</option>
+        <option value="미르">미르</option>
+        <option value="하얀">하얀</option>
+        <option value="아실리온">아실리온</option>
+        <option value="테라">테라</option>
       </select>
-      <input id="marketSearchInput" placeholder="아이템명 · 내용 · 작성자 검색" style="margin:0" oninput="renderMarketBoard()">
+      <input id="marketSearchInput" placeholder="아이템명 · 작성자 검색" style="margin:0" oninput="renderMarketBoard()">
       <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#cbd5e1;white-space:nowrap;flex:0 0 auto">
         <input id="marketHideDone" type="checkbox" style="width:auto;margin:0" onchange="renderMarketBoard()"> 완료 숨김
       </label>
@@ -229,18 +242,17 @@
       <table class="market-table">
         <thead>
           <tr>
-            <th style="width:48px">번호</th>
-            <th>제목 (아이템 · 설명)</th>
-            <th style="width:115px">작성자</th>
-            <th style="width:120px">갈리드</th>
-            <th style="width:68px">등록일</th>
-            <th style="width:74px">상태</th>
+            <th style="width:46px">번호</th>
+            <th>제목(아이템/수량)</th>
+            <th style="width:110px">작성자</th>
+            <th style="width:115px">갈리드</th>
+            <th style="width:112px">등록일(월,일,시간)</th>
           </tr>
         </thead>
         <tbody id="marketTableBody"></tbody>
       </table>
     </div>
-    <p class="muted" style="margin:8px 0 0">※ 게시글을 클릭하면 상세 내용 확인, 거래 상태 변경(완료 처리) 및 삭제를 할 수 있습니다.</p>
+    <p class="muted" style="margin:8px 0 0">※ 게시글을 클릭하면 상세 내용·연락처 확인, 거래 상태 변경(완료 처리) 및 삭제를 할 수 있습니다.</p>
   </div>
 
   <div class="hub-footer-banner">
@@ -275,6 +287,33 @@
   </div>
 </div>
 
+<!-- ==================== 문의하기 팝업 모달 (건의하기 / 신고하기) ==================== -->
+<div id="inquiryModal" class="modal-backdrop hide">
+  <div class="modal-card">
+    <div class="row" style="justify-content:space-between;margin-bottom:6px">
+      <h3 class="modal-title" style="margin:0">📩 문의하기 (건의하기 · 신고하기)</h3>
+      <button type="button" class="secondary" style="padding:5px 10px" onclick="closeInquiryModal()">✕</button>
+    </div>
+    <p class="muted" style="margin:0 0 10px">작성하신 건의하기 및 신고하기 내용은 저장되어 고유관리자 또는 운영자가 확인할 수 있습니다.</p>
+
+    <div class="row">
+      <select id="inqType">
+        <option value="건의하기">💡 건의하기</option>
+        <option value="신고하기">🚨 신고하기</option>
+      </select>
+      <input id="inqAuthor" placeholder="작성자 닉네임 (미입력 시 게스트)" maxlength="24">
+    </div>
+
+    <input id="inqTitle" placeholder="문의 제목을 입력하세요" maxlength="80">
+    <textarea id="inqBody" placeholder="건의할 내용이나 신고 대상 닉네임·사유 등 상세 내용을 작성하세요" maxlength="800"></textarea>
+
+    <div class="row" style="justify-content:flex-end;margin-top:8px">
+      <button type="button" class="secondary" onclick="closeInquiryModal()">취소</button>
+      <button type="button" class="green" id="inqSubmitBtn" onclick="submitInquiry()">문의 제출</button>
+    </div>
+  </div>
+</div>
+
 <!-- ==================== 판매/구매 게시글 등록 모달 ==================== -->
 <div id="marketWriteModal" class="modal-backdrop hide">
   <div class="modal-card">
@@ -291,26 +330,34 @@
         <option value="free">자유 거래</option>
       </select>
       <select id="mwServer">
-        <option value="엘">서버 엘</option>
+        <option value="엘">엘</option>
         <option value="로랜시아">로랜시아</option>
-        <option value="기타">기타</option>
+        <option value="미르">미르</option>
+        <option value="하얀">하얀</option>
+        <option value="아실리온">아실리온</option>
+        <option value="테라">테라</option>
       </select>
     </div>
 
-    <input id="mwTitle" placeholder="아이템명 / 게시글 제목 (예: 숄드레더아머 검은색 팝니다)" maxlength="60">
+    <div class="row">
+      <input id="mwTitle" placeholder="아이템명 / 제목 (예: 숄드레더아머 검은색)" maxlength="60" style="flex:2 1 180px">
+      <input id="mwQty" type="number" min="1" max="9999" value="1" placeholder="수량" maxlength="6" style="flex:0 0 110px;width:110px;text-align:center">
+    </div>
+
     <div class="row">
       <input id="mwPrice" type="number" min="0" placeholder="가격 입력 (단위: 갈리드)">
       <label style="display:inline-flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap;flex:0 0 auto">
-        <input id="mwOfferCheck" type="checkbox" style="width:auto;margin:0" onchange="toggleMarketOfferPrice()"> 제시 (협의)
+        <input id="mwOfferCheck" type="checkbox" style="width:auto;margin:0" onchange="toggleMarketOfferPrice()"> 갈리드 협의
       </label>
     </div>
-    <textarea id="mwDesc" placeholder="옵션, 수량, 인게임 귓말 닉네임 또는 오픈카톡 연락처 등 거래 조건을 텍스트로 입력하세요 (현금/계좌거래 금지)" maxlength="500"></textarea>
+
+    <textarea id="mwDesc" placeholder="옵션, 인게임 귓말 닉네임 또는 오픈카톡 연락처 등 거래 조건을 입력하세요 (상세보기에서 확인 가능 · 현금/계좌거래 금지)" maxlength="500"></textarea>
 
     <div class="row">
       <input id="mwAuthor" placeholder="인게임 닉네임 (작성자)" maxlength="24">
       <input id="mwPin" type="password" placeholder="수정/삭제 비밀번호 (4자리 이상)" maxlength="16">
     </div>
-    <p class="muted" style="margin:2px 0 10px">※ 게스트 등록 시 입력한 비밀번호로 추후 본인이 직접 <b>거래완료</b> 변경 및 <b>삭제</b>를 할 수 있습니다.</p>
+    <p class="muted" style="margin:2px 0 10px">※ 게스트 등록 시 입력한 비밀번호로 추후 본인이 직접 <b>거래완료</b> 변경 및 <b>삭제</b>를 할 수 있으며, 관리자·운영자는 모든 글을 삭제할 수 있습니다.</p>
 
     <div class="row" style="justify-content:flex-end">
       <button type="button" class="secondary" onclick="closeMarketWriteModal()">취소</button>
@@ -328,9 +375,9 @@
     </div>
     <div id="mdMeta" style="margin-bottom:8px"></div>
     <div class="item" style="background:#0d1728">
-      <div class="muted">희망 가격</div>
-      <div style="font-size:18px;font-weight:900;color:#ffd66e;margin:3px 0 10px" id="mdPrice"></div>
-      <div class="muted">상세 설명 및 연락처</div>
+      <div class="muted">수량 및 희망 갈리드</div>
+      <div style="font-size:17px;font-weight:900;color:#ffd66e;margin:3px 0 10px" id="mdPrice"></div>
+      <div class="muted">거래 메모 및 연락처</div>
       <div style="white-space:pre-wrap;font-size:14px;line-height:1.55;margin-top:4px;color:#f3f5fb" id="mdDesc"></div>
     </div>
     <div id="mdActions" style="margin-top:12px"></div>
@@ -583,6 +630,14 @@
   </section>
 
   <section id="guild" class="page">
+    <div id="inquiryStaffPanel" class="panel hide">
+      <div class="row" style="justify-content:space-between;margin-bottom:6px">
+        <h3 style="margin:0">📩 접수된 문의하기 목록 (건의하기 · 신고하기) <span class="pill">고유관리자·운영자</span></h3>
+        <span class="pill" id="inquiryCountBadge">0건</span>
+      </div>
+      <p class="muted" style="margin-top:0">판매 구매 게시판의 문의하기 팝업에서 접수된 건의하기/신고하기 내역입니다.</p>
+      <div id="inquiryManageList"></div>
+    </div>
     <div class="panel">
       <h3 id="membersHeading">소속 길드원 목록 <span class="pill">선택한 길드 기준 · 로그인 시 자동 등록</span></h3>
       <p id="membersDesc" class="muted">현재 선택한 길드에 등록된 길드원만 표시됩니다. 첫 로그인한 인원은 자동으로 소속 길드원으로 확정·등록됩니다.</p>
@@ -667,16 +722,16 @@ function formatFullDateTime(ts){
   return d.getFullYear() + '년 ' + pad(d.getMonth() + 1) + '월 ' + pad(d.getDate()) + '일 ' + pad(d.getHours()) + '시 ' + pad(d.getMinutes()) + '분 ' + pad(d.getSeconds()) + '초';
 }
 
-function formatShortMonthDay(ts){
+function formatMonthDayTime(ts){
   if(!ts) return '-';
   const d = new Date(ts);
   const pad = n => String(n).padStart(2, '0');
-  return pad(d.getMonth() + 1) + '.' + pad(d.getDate());
+  return pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
 }
 
 function formatGalid(val){
   const n = Number(val || 0);
-  if(!Number.isFinite(n) || n <= 0) return '가격 협의';
+  if(!Number.isFinite(n) || n <= 0) return '갈리드 협의';
   return n.toLocaleString('ko-KR') + ' 갈리드';
 }
 
@@ -691,6 +746,7 @@ function blankState(){
     deletedBoardIds:{},
     deletedRequestIds:{},
     deletedMarketPostIds:{},
+    deletedInquiryIds:{},
     guildRequests:[],
     members:[],
     bannedIps:{},
@@ -707,6 +763,7 @@ function blankState(){
     notices:[],
     boards:[],
     requests:[],
+    inquiries:[],
     chats:[],
     history:[],
     quickLootHistory:[],
@@ -929,7 +986,59 @@ function escAttr(s){
   return String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 }
 
-/* ==================== 판매 구매 게시판 & 이용 안내 팝업 로직 ==================== */
+/* ==================== 실시간 접속자 수 & 상단 허브 로직 ==================== */
+function getLiveLoggedInCount(){
+  const now = Date.now();
+  const seenMap = st.lastSeen || {};
+  const activeNick = resolveActiveNick();
+  const pState = (presenceChannel && typeof presenceChannel.presenceState === 'function') ? (presenceChannel.presenceState() || {}) : {};
+  const liveSet = new Set();
+
+  if(activeNick && !isMemberRemovedOrKicked(activeNick)){
+    liveSet.add(nickKeyNorm(activeNick));
+  }
+
+  Object.keys(pState).forEach(u => {
+    const metas = pState[u] || [];
+    const realNick = String((metas[0] && metas[0].nick) || u || '').trim();
+    if(realNick && !isMemberRemovedOrKicked(realNick)){
+      liveSet.add(nickKeyNorm(realNick));
+    }
+  });
+
+  Object.keys(seenMap).forEach(u => {
+    const cleanU = String(u || '').trim();
+    if(!cleanU || isMemberRemovedOrKicked(cleanU)) return;
+    const gLabel = getEffectiveGuildLabel(cleanU, PRIMARY_GUILD);
+    if(gLabel === '삭제된 길드') return;
+    if((now - Number(seenMap[u] || 0)) <= ONLINE_WINDOW_MS){
+      liveSet.add(nickKeyNorm(cleanU));
+    }
+  });
+
+  return liveSet.size;
+}
+
+function updateHubHeaderStatus(){
+  const loginBtn = document.getElementById('hubGuildLoginBtn');
+  const cardDesc = document.getElementById('hubGuildCardDesc');
+  const liveBadge = document.getElementById('hubLiveLoginCount');
+  const activeNick = resolveActiveNick();
+  const liveCount = getLiveLoggedInCount();
+
+  if(liveBadge){
+    liveBadge.textContent = '🟢 실시간접속자 : ' + liveCount + '명';
+  }
+  if(activeNick){
+    if(loginBtn) loginBtn.textContent = '🛡 ' + activeNick + ' (길드 입장) >';
+    if(cardDesc) cardDesc.textContent = activeNick + ' 님 로그인됨 · 길드관리시스템 바로 이동';
+  }else{
+    if(loginBtn) loginBtn.textContent = '👑 길드 로그인 >';
+    if(cardDesc) cardDesc.textContent = '길드원 전용 로그인 · 보스/분배/채팅';
+  }
+}
+
+/* ==================== 이용 안내 & 문의하기 팝업 로직 ==================== */
 function openNoticeGuideModal(forceShow){
   try{
     if(!forceShow){
@@ -954,19 +1063,88 @@ function dismissNoticeGuide24h(){
   toast('24시간 동안 이용 안내 팝업을 표시하지 않습니다.');
 }
 
-function updateHubHeaderStatus(){
-  const loginBtn = document.getElementById('hubGuildLoginBtn');
-  const cardDesc = document.getElementById('hubGuildCardDesc');
+function openInquiryModal(){
+  const modal = document.getElementById('inquiryModal');
+  if(!modal) return;
   const activeNick = resolveActiveNick();
-  if(activeNick){
-    if(loginBtn) loginBtn.textContent = '🛡 ' + activeNick + ' (길드 입장) >';
-    if(cardDesc) cardDesc.textContent = activeNick + ' 님 로그인됨 · 길드관리시스템 바로 이동';
-  }else{
-    if(loginBtn) loginBtn.textContent = '👑 길드 로그인 >';
-    if(cardDesc) cardDesc.textContent = '길드원 전용 로그인 · 보스/분배/채팅';
+  const authorInp = document.getElementById('inqAuthor');
+  if(activeNick && authorInp && !authorInp.value){
+    authorInp.value = activeNick;
+  }
+  modal.classList.remove('hide');
+}
+
+function closeInquiryModal(){
+  const modal = document.getElementById('inquiryModal');
+  if(modal) modal.classList.add('hide');
+}
+
+async function submitInquiry(){
+  const typeSel = document.getElementById('inqType');
+  const authorInp = document.getElementById('inqAuthor');
+  const titleInp = document.getElementById('inqTitle');
+  const bodyInp = document.getElementById('inqBody');
+
+  const inqType = (typeSel && typeSel.value) || '건의하기';
+  const author = ((authorInp && authorInp.value) || '').trim() || resolveActiveNick() || '게스트';
+  const title = ((titleInp && titleInp.value) || '').trim();
+  const body = ((bodyInp && bodyInp.value) || '').trim();
+
+  if(!title) return toast('문의 제목을 입력하세요');
+  if(!body) return toast('문의 내용을 입력하세요');
+
+  const btn = document.getElementById('inqSubmitBtn');
+  if(btn) btn.disabled = true;
+
+  try{
+    ensureSupabaseClient();
+    if(db) await pullAndMergeServerState();
+    const now = nextMonoTs();
+    st.inquiries = st.inquiries || [];
+    st.inquiries.unshift({
+      id: now,
+      type: inqType,
+      title: title,
+      body: body,
+      author: author,
+      done: false,
+      time: now
+    });
+    st.inquiries = st.inquiries.slice(0, 200);
+
+    if(titleInp) titleInp.value = '';
+    if(bodyInp) bodyInp.value = '';
+    closeInquiryModal();
+
+    try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
+    if(db) await pushStateToServer();
+    if(nick && canAdmin()) render();
+    toast(inqType + ' 내용이 등록되었습니다. 고유관리자·운영자가 확인할 수 있습니다.');
+  }finally{
+    if(btn) btn.disabled = false;
   }
 }
 
+async function toggleInquiryDone(id){
+  if(!(await verifyAdminAction())) return toast('고유관리자 또는 운영자만 처리 상태를 변경할 수 있습니다');
+  const item = (st.inquiries || []).find(x => String(x.id) === String(id));
+  if(item){
+    item.done = !item.done;
+    await writeState();
+  }
+}
+
+async function delInquiry(id){
+  if(!(await verifyAdminAction())) return toast('고유관리자 또는 운영자만 삭제할 수 있습니다');
+  const now = nextMonoTs();
+  st.deletedInquiryIds = st.deletedInquiryIds || {};
+  st.deletedInquiryIds[String(id)] = Math.max(Number(st.deletedInquiryIds[String(id)] || 0), now, Number(id || 0));
+  st.inquiries = (st.inquiries || []).filter(x => String(x.id) !== String(id));
+  await writeState();
+  toast('문의 내역이 삭제되었습니다');
+}
+
+/* ==================== 판매 구매 게시판 로직 ==================== */
 function openGuildEntry(){
   const hubEl = document.getElementById('marketHub');
   const loginEl = document.getElementById('login');
@@ -1020,6 +1198,7 @@ async function refreshMarketPosts(){
   if(db){
     await pullAndMergeServerState();
   }
+  updateHubHeaderStatus();
   renderMarketBoard();
   toast('판매 구매 게시판을 새로고침했습니다.');
 }
@@ -1031,7 +1210,7 @@ function toggleMarketOfferPrice(){
   if(chk.checked){
     inp.value = '';
     inp.disabled = true;
-    inp.placeholder = '가격 협의 (제시)';
+    inp.placeholder = '갈리드 협의';
   }else{
     inp.disabled = false;
     inp.placeholder = '가격 입력 (단위: 갈리드)';
@@ -1043,6 +1222,9 @@ function openMarketWriteModal(){
   if(!modal) return;
   const catSel = document.getElementById('mwCategory');
   if(catSel) catSel.value = currentMarketTab || 'sell';
+
+  const qtyInp = document.getElementById('mwQty');
+  if(qtyInp && !qtyInp.value) qtyInp.value = '1';
 
   const activeNick = resolveActiveNick();
   const authorInp = document.getElementById('mwAuthor');
@@ -1071,13 +1253,15 @@ async function submitMarketPost(){
   const cat = (document.getElementById('mwCategory') && document.getElementById('mwCategory').value) || 'sell';
   const server = (document.getElementById('mwServer') && document.getElementById('mwServer').value) || '엘';
   const title = ((document.getElementById('mwTitle') && document.getElementById('mwTitle').value) || '').trim();
+  const qtyRaw = parseInt((document.getElementById('mwQty') && document.getElementById('mwQty').value) || '1', 10);
+  const qty = Number.isFinite(qtyRaw) && qtyRaw > 0 ? Math.min(999999, qtyRaw) : 1;
   const isOffer = Boolean(document.getElementById('mwOfferCheck') && document.getElementById('mwOfferCheck').checked);
   const priceRaw = Number((document.getElementById('mwPrice') && document.getElementById('mwPrice').value) || 0);
   const desc = ((document.getElementById('mwDesc') && document.getElementById('mwDesc').value) || '').trim();
   const author = ((document.getElementById('mwAuthor') && document.getElementById('mwAuthor').value) || '').trim();
   const pin = ((document.getElementById('mwPin') && document.getElementById('mwPin').value) || '').trim();
 
-  if(!title) return toast('아이템명 또는 게시글 제목을 입력하세요');
+  if(!title) return toast('아이템명 또는 제목을 입력하세요');
   if(!isOffer && (!Number.isFinite(priceRaw) || priceRaw < 0)) return toast('올바른 갈리드 금액을 입력하세요');
   if(!desc) return toast('상세 설명 또는 연락 방법을 입력하세요');
   if(!author) return toast('작성자(인게임 닉네임)를 입력하세요');
@@ -1099,6 +1283,7 @@ async function submitMarketPost(){
       category: cat,
       server: server,
       title: title,
+      qty: qty,
       price: isOffer ? 0 : Math.floor(priceRaw),
       isOffer: isOffer,
       desc: desc,
@@ -1113,6 +1298,7 @@ async function submitMarketPost(){
     st.marketPosts = st.marketPosts.slice(0, 300);
 
     document.getElementById('mwTitle').value = '';
+    document.getElementById('mwQty').value = '1';
     document.getElementById('mwPrice').value = '';
     document.getElementById('mwPrice').disabled = false;
     document.getElementById('mwOfferCheck').checked = false;
@@ -1140,15 +1326,15 @@ async function submitMarketPost(){
 
 function getMarketStatusBadge(post){
   if(post.status === 'done'){
-    return '<span class="status-badge-done">거래완료</span>';
+    return '<span class="status-badge-done">완료</span>';
   }
   if(post.category === 'buy'){
-    return '<span class="status-badge-buy">구매중</span>';
+    return '<span class="status-badge-buy">구매</span>';
   }
   if(post.category === 'free'){
-    return '<span class="status-badge-sell">진행중</span>';
+    return '<span class="status-badge-sell">자유</span>';
   }
-  return '<span class="status-badge-sell">판매중</span>';
+  return '<span class="status-badge-sell">판매</span>';
 }
 
 function renderMarketBoard(){
@@ -1167,7 +1353,7 @@ function renderMarketBoard(){
     if(serverFilter !== 'ALL' && (p.server || '엘') !== serverFilter) return false;
     if(hideDone && p.status === 'done') return false;
     if(query){
-      const hay = (String(p.title || '') + ' ' + String(p.desc || '') + ' ' + String(p.author || '')).toLowerCase();
+      const hay = (String(p.title || '') + ' ' + String(p.author || '')).toLowerCase();
       if(!hay.includes(query)) return false;
     }
     return true;
@@ -1176,26 +1362,25 @@ function renderMarketBoard(){
   if(countEl) countEl.textContent = allPosts.length + '건';
 
   if(!allPosts.length){
-    tbody.innerHTML = '<tr><td colspan="6" style="padding:26px 10px;color:#9cabc4">등록된 게시글이 없습니다. 우측 상단 <b>+ 게시글 등록</b> 버튼으로 첫 글을 올려보세요!</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="5" style="padding:26px 10px;color:#9cabc4">등록된 게시글이 없습니다. <b>+ 게시글 등록</b> 버튼으로 첫 글을 올려보세요!</td></tr>';
     return;
   }
 
   tbody.innerHTML = allPosts.map((p, idx) => {
     const no = allPosts.length - idx;
+    const qtyNum = Math.max(1, Number(p.qty || 1));
     const gBadge = p.isGuild ? '<span class="guild-verified-tag">' + esc(p.guildName || '길드') + '</span>' : '';
-    const priceText = p.isOffer ? '가격 협의' : formatGalid(p.price);
-    const shortDesc = String(p.desc || '').replace(/\s+/g, ' ').slice(0, 34);
+    const priceText = p.isOffer ? '갈리드 협의' : formatGalid(p.price);
     return '<tr onclick="openMarketDetailModal(' + p.id + ')">' +
       '<td>' + no + '</td>' +
       '<td class="market-title-cell">' +
-        '<span class="pill" style="margin-right:5px">' + esc(p.server || '엘') + '</span>' +
-        '<span>' + esc(p.title) + '</span>' +
-        (shortDesc ? '<div class="muted" style="font-size:11px;margin-top:2px">' + esc(shortDesc) + '</div>' : '') +
+        getMarketStatusBadge(p) +
+        '<span class="pill" style="margin-right:4px">' + esc(p.server || '엘') + '</span>' +
+        '<span>' + esc(p.title) + ' / ' + qtyNum + '개</span>' +
       '</td>' +
       '<td>' + esc(p.author || '-') + gBadge + '</td>' +
       '<td class="market-price-cell">' + esc(priceText) + '</td>' +
-      '<td class="muted">' + formatShortMonthDay(p.time || p.id) + '</td>' +
-      '<td>' + getMarketStatusBadge(p) + '</td>' +
+      '<td class="muted" style="white-space:nowrap">' + formatMonthDayTime(p.time || p.id) + '</td>' +
     '</tr>';
   }).join('');
 }
@@ -1207,7 +1392,9 @@ function openMarketDetailModal(id){
 
   const catLabel = post.category === 'buy' ? '구매 게시판' : (post.category === 'free' ? '자유 거래' : '판매 게시판');
   const gBadge = post.isGuild ? '<span class="guild-verified-tag">🛡 ' + esc(post.guildName || '길드 인증') + '</span>' : '';
-  document.getElementById('mdTitle').textContent = post.title;
+  const qtyNum = Math.max(1, Number(post.qty || 1));
+
+  document.getElementById('mdTitle').textContent = post.title + ' / ' + qtyNum + '개';
   document.getElementById('mdMeta').innerHTML =
     '<div class="list">' +
       getMarketStatusBadge(post) +
@@ -1216,14 +1403,16 @@ function openMarketDetailModal(id){
       '<span class="pill">작성자: ' + esc(post.author) + gBadge + '</span>' +
       '<span class="muted">' + formatFullDateTime(post.time || post.id) + '</span>' +
     '</div>';
-  document.getElementById('mdPrice').textContent = post.isOffer ? '가격 협의 (제시)' : formatGalid(post.price);
+  document.getElementById('mdPrice').textContent = '수량 ' + qtyNum + '개 · ' + (post.isOffer ? '갈리드 협의' : formatGalid(post.price));
   document.getElementById('mdDesc').textContent = post.desc || '';
 
   const isDone = post.status === 'done';
   const toggleBtnText = isDone ? '🔄 거래중으로 되돌리기' : '✅ 거래완료 처리';
+  const staffHint = canAdmin() ? ' <span class="pill">👑/🛡 관리자·운영자 즉시 삭제 가능</span>' : '';
   document.getElementById('mdActions').innerHTML =
+    (staffHint ? '<div style="margin-bottom:6px">' + staffHint + '</div>' : '') +
     '<div class="row">' +
-      '<input id="mdPinInput" type="password" placeholder="작성 시 설정한 비밀번호 입력 (관리자는 생략 가능)" style="margin:0">' +
+      '<input id="mdPinInput" type="password" placeholder="작성 시 설정한 비밀번호 (관리자·운영자는 생략 가능)" style="margin:0">' +
       '<button type="button" class="' + (isDone ? 'secondary' : 'green') + '" onclick="toggleMarketPostStatus(' + post.id + ')">' + toggleBtnText + '</button>' +
       '<button type="button" class="red" onclick="deleteMarketPost(' + post.id + ')">삭제</button>' +
     '</div>';
@@ -1741,7 +1930,7 @@ function resetUiToLoginScreen(savedNick, savedGuild, message){
   document.querySelectorAll('.tabs button').forEach((btn, idx) => {
     btn.classList.toggle('active', idx === 0);
   });
-  ['bossAdminPanel', 'adminNoticeForm', 'banDirectBox', 'guildRequestManagePanel'].forEach(id => {
+  ['bossAdminPanel', 'adminNoticeForm', 'banDirectBox', 'guildRequestManagePanel', 'inquiryStaffPanel'].forEach(id => {
     const el = document.getElementById(id);
     if(el) el.classList.add('hide');
   });
@@ -1827,6 +2016,7 @@ function syncCurrentUserRole(notifyOnDemote){
 
 function saveLocal(){
   try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
+  updateHubHeaderStatus();
   if(syncCurrentUserRole(true)) return;
   render();
   renderMarketBoard();
@@ -2036,6 +2226,11 @@ function mergeGuildState(target, incoming){
   const mergedDeletedMarketIds = Object.assign({}, a.deletedMarketPostIds || {}, b.deletedMarketPostIds || {});
   Object.keys(b.deletedMarketPostIds || {}).forEach(k => {
     mergedDeletedMarketIds[k] = Math.max(Number((a.deletedMarketPostIds && a.deletedMarketPostIds[k]) || 0), Number(b.deletedMarketPostIds[k] || 0));
+  });
+
+  const mergedDeletedInquiryIds = Object.assign({}, a.deletedInquiryIds || {}, b.deletedInquiryIds || {});
+  Object.keys(b.deletedInquiryIds || {}).forEach(k => {
+    mergedDeletedInquiryIds[k] = Math.max(Number((a.deletedInquiryIds && a.deletedInquiryIds[k]) || 0), Number(b.deletedInquiryIds[k] || 0));
   });
 
   const mergedGuilds = [PRIMARY_GUILD];
@@ -2251,6 +2446,7 @@ function mergeGuildState(target, incoming){
     Object.assign({}, item, {guild: normalizeGuildName(item.guild, mergedRemovedGuilds, mergedDismissedGuildKeys, mergedApprovedAt) || PRIMARY_GUILD})
   );
   const mergedMarketPosts = mergeById(a.marketPosts, b.marketPosts, mergedDeletedMarketIds).slice(0, 300);
+  const mergedInquiries = mergeById(a.inquiries, b.inquiries, mergedDeletedInquiryIds).slice(0, 200);
 
   return {
     guilds: mergedGuilds,
@@ -2262,6 +2458,7 @@ function mergeGuildState(target, incoming){
     deletedBoardIds: mergedDeletedBoardIds,
     deletedRequestIds: mergedDeletedRequestIds,
     deletedMarketPostIds: mergedDeletedMarketIds,
+    deletedInquiryIds: mergedDeletedInquiryIds,
     guildRequests: mergedGuildRequests,
     members: mergedMembers,
     bannedIps: mergedBannedIps,
@@ -2301,6 +2498,7 @@ function mergeGuildState(target, incoming){
     notices: mergeById(a.notices, b.notices, mergedDeletedNoticeIds),
     boards: mergedBoards,
     requests: mergeById(a.requests, b.requests, mergedDeletedRequestIds),
+    inquiries: mergedInquiries,
     chats: mergedChats,
     history: mergeById(a.history, b.history),
     quickLootHistory: mergedQuickLoot,
@@ -2350,6 +2548,7 @@ function ensureRealtimeStateSubscription(){
         }
         renderGuildOptions(selectedGuild);
         try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
+        updateHubHeaderStatus();
         renderMarketBoard();
         if(nick){
           if(syncCurrentUserRole(true)) return;
@@ -2371,6 +2570,7 @@ function startLoginPolling(){
       ensureRealtimeStateSubscription();
       await pullAndMergeServerState();
     }else{
+      updateHubHeaderStatus();
       renderGuildOptions(selectedGuild);
       renderMarketBoard();
     }
@@ -2396,6 +2596,8 @@ async function initSupabase(){
   const client = ensureSupabaseClient();
   if(!client){
     setConnectionStatus('로컬 모드 준비 완료 · 폭군 길드 입장 가능');
+    const syncLbl = document.getElementById('hubSyncLabel');
+    if(syncLbl) syncLbl.textContent = '로컬 연결';
     return;
   }
 
@@ -2403,8 +2605,11 @@ async function initSupabase(){
   ensureRealtimeStateSubscription();
   startLoginPolling();
   await pullAndMergeServerState();
+  const syncLbl = document.getElementById('hubSyncLabel');
+  if(syncLbl) syncLbl.textContent = '● 실시간 연동됨';
   renderGuildOptions(selectedGuild);
   renderMarketBoard();
+  updateHubHeaderStatus();
 }
 
 function applyLoggedInUI(){
@@ -2591,6 +2796,7 @@ function ensureBroadcastChannel(){
         st.lastSeen[joinedNick] = Math.max(Number(st.lastSeen[joinedNick] || 0), joinedAt);
         try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
       }
+      updateHubHeaderStatus();
       if(nick) render();
     }).on('broadcast', {event:'member_removed'}, ({payload}) => {
       if(entering || Date.now() < loginGraceUntil) return;
@@ -2608,6 +2814,7 @@ function ensureBroadcastChannel(){
         forceLogoutRemovedMember(nick, '길드원 목록에서 삭제되어 로그인 화면으로 복귀했습니다.');
         return;
       }
+      updateHubHeaderStatus();
       if(nick) render();
     }).on('broadcast', {event:'guild_deleted'}, ({payload}) => {
       if(entering || Date.now() < loginGraceUntil) return;
@@ -2626,6 +2833,7 @@ function ensureBroadcastChannel(){
           ensureMemberRegistered(activeNick, selectedGuild, false);
         }
         renderGuildOptions(selectedGuild);
+        updateHubHeaderStatus();
         renderMarketBoard();
         if(nick && syncCurrentUserRole(true)) return;
         try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
@@ -2661,6 +2869,7 @@ async function pullAndMergeServerState(){
         ensureMemberRegistered(activeNick, selectedGuild, false);
       }
       renderGuildOptions(selectedGuild);
+      updateHubHeaderStatus();
       renderMarketBoard();
       try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
       if(nick){
@@ -3914,6 +4123,38 @@ function render(){
     }).join('') || '<span class="muted">접속자 없음</span>';
   }
 
+  const inqPanel = document.getElementById('inquiryStaffPanel');
+  const inqListEl = document.getElementById('inquiryManageList');
+  const inqBadgeEl = document.getElementById('inquiryCountBadge');
+  if(inqPanel){
+    if(hasAdmin){
+      inqPanel.classList.remove('hide');
+      const allInq = st.inquiries || [];
+      if(inqBadgeEl) inqBadgeEl.textContent = allInq.length + '건';
+      if(inqListEl){
+        inqListEl.innerHTML = allInq.map(item => {
+          const isReport = item.type === '신고하기';
+          const typeBadge = '<span class="' + (isReport ? 'badge-report' : 'badge-req') + '">' + esc(item.type || '건의하기') + '</span>';
+          const stateBadge = '<span class="' + (item.done ? 'badge-done' : 'pill') + '">' + (item.done ? '✅ 확인 완료' : '⏳ 미확인') + '</span>';
+          return '<div class="item">' +
+            '<div class="boss-head"><div class="boss-title-wrap">' + typeBadge + ' ' + stateBadge + ' <b>' + esc(item.title) + '</b></div>' +
+            '<span class="muted">' + formatFullDateTime(item.time || item.id) + '</span></div>' +
+            '<p style="white-space:pre-wrap;margin:8px 0">' + esc(item.body) + '</p>' +
+            '<div class="row" style="justify-content:space-between">' +
+              '<small class="muted">작성자: ' + esc(item.author || '게스트') + '</small>' +
+              '<div>' +
+                '<button type="button" class="' + (item.done ? 'secondary' : 'green') + '" onclick="toggleInquiryDone(' + item.id + ')">' + (item.done ? '미확인으로 변경' : '✅ 확인 완료') + '</button>' +
+                '<button type="button" class="red" onclick="delInquiry(' + item.id + ')">삭제</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+        }).join('') || '<p class="muted" style="margin:0">접수된 건의하기·신고하기 내역이 없습니다.</p>';
+      }
+    }else{
+      inqPanel.classList.add('hide');
+    }
+  }
+
   ensureDefaultBosses();
   const bossAdminPanel = document.getElementById('bossAdminPanel');
   if(bossAdminPanel) hasAdmin ? bossAdminPanel.classList.remove('hide') : bossAdminPanel.classList.add('hide');
@@ -4124,6 +4365,7 @@ function render(){
 }
 
 setInterval(() => {
+  updateHubHeaderStatus();
   (st.bosses || []).forEach(b => {
     const txt = timeleft(b);
     const el = document.getElementById('tm' + b.id);
@@ -4145,6 +4387,7 @@ document.addEventListener('visibilitychange', () => {
   if(document.visibilityState === 'visible'){
     if(db){
       pullAndMergeServerState().then(() => {
+        updateHubHeaderStatus();
         renderMarketBoard();
         if(!nick) return;
         if(shouldForceLogoutMember()){

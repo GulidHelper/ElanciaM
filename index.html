@@ -419,6 +419,7 @@ function formatFullDateTime(ts){
 function blankState(){
   return {
     guilds:[...DEFAULT_GUILDS],
+    guildApprovedAt:{},
     removedGuilds:{},
     dismissedRequestIds:{},
     dismissedGuildKeys:{},
@@ -483,27 +484,35 @@ function guildKeyNorm(name){
   return String(name || '').trim().toLowerCase();
 }
 
-function isOwnerUser(userName, stateObj){
-  const src = stateObj || st || {};
-  return Boolean(userName && src.owner && String(userName).trim() === String(src.owner).trim());
+function nickKeyNorm(name){
+  return String(name || '').trim().toLowerCase();
 }
 
-function isGuildDeleted(guildName, removedMap, dismissedGuildMap){
+function isOwnerUser(userName, stateObj){
+  const src = stateObj || st || {};
+  return Boolean(userName && src.owner && nickKeyNorm(userName) === nickKeyNorm(src.owner));
+}
+
+function isGuildDeleted(guildName, removedMap, dismissedGuildMap, approvedMap){
   const g = String(guildName || '').trim();
   const k = guildKeyNorm(g);
   if(!g || k === guildKeyNorm(PRIMARY_GUILD) || k === guildKeyNorm(OWNER_GUILD)) return false;
   const rMap = removedMap || (st && st.removedGuilds) || {};
   const dMap = dismissedGuildMap || (st && st.dismissedGuildKeys) || {};
-  return Boolean(rMap[g] || rMap[k] || dMap[k]);
+  const aMap = approvedMap || (st && st.guildApprovedAt) || {};
+  const approvedTs = Number(aMap[k] || aMap[g] || 0);
+  const removedTs = Math.max(Number(rMap[g] || 0), Number(rMap[k] || 0), Number(dMap[k] || 0));
+  if(removedTs <= 0) return false;
+  return approvedTs < removedTs;
 }
 
-function normalizeGuildName(g, removedMap, dismissedGuildMap){
+function normalizeGuildName(g, removedMap, dismissedGuildMap, approvedMap){
   const s = String(g || '').trim();
   if(!s) return '';
   if(guildKeyNorm(s) === guildKeyNorm(OWNER_GUILD)) return OWNER_GUILD;
   if(s === '미선택' || s === '폭군2') return PRIMARY_GUILD;
   if(guildKeyNorm(s) === guildKeyNorm(PRIMARY_GUILD)) return PRIMARY_GUILD;
-  if(isGuildDeleted(s, removedMap, dismissedGuildMap)) return '';
+  if(isGuildDeleted(s, removedMap, dismissedGuildMap, approvedMap)) return '';
   return s;
 }
 
@@ -639,11 +648,12 @@ function getAvailableGuilds(stateObj){
   const src = stateObj || st || blankState();
   const removedMap = src.removedGuilds || {};
   const dismissedMap = src.dismissedGuildKeys || {};
+  const approvedMap = src.guildApprovedAt || {};
   const list = [PRIMARY_GUILD];
   const seenKeys = new Set([guildKeyNorm(PRIMARY_GUILD), guildKeyNorm(OWNER_GUILD)]);
   if(Array.isArray(src.guilds)){
     src.guilds.forEach(g => {
-      const norm = normalizeGuildName(g, removedMap, dismissedMap);
+      const norm = normalizeGuildName(g, removedMap, dismissedMap, approvedMap);
       const k = guildKeyNorm(norm);
       if(!norm || !k || seenKeys.has(k)) return;
       seenKeys.add(k);
@@ -832,6 +842,7 @@ async function approveGuildRequest(reqId){
   st.removedGuilds = st.removedGuilds || {};
   st.dismissedGuildKeys = st.dismissedGuildKeys || {};
   st.dismissedRequestIds = st.dismissedRequestIds || {};
+  st.guildApprovedAt = st.guildApprovedAt || {};
   st.guildMembership = st.guildMembership || {};
   st.guildMembershipMeta = st.guildMembershipMeta || {};
 
@@ -843,6 +854,8 @@ async function approveGuildRequest(reqId){
 
   st.dismissedRequestIds[String(reqId)] = now;
   if(gName && gKey !== guildKeyNorm(OWNER_GUILD)){
+    st.guildApprovedAt[gKey] = now;
+    st.guildApprovedAt[gName] = now;
     if(st.removedGuilds[gName]) delete st.removedGuilds[gName];
     if(st.removedGuilds[gKey]) delete st.removedGuilds[gKey];
     if(st.dismissedGuildKeys[gKey]) delete st.dismissedGuildKeys[gKey];
@@ -866,6 +879,7 @@ async function approveGuildRequest(reqId){
   try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
   if(db){
     await pushStateToServer();
+    await pullAndMergeServerState();
   }
   renderGuildOptions(gName || PRIMARY_GUILD, true);
   render();
@@ -947,9 +961,12 @@ async function deleteCustomGuild(guildName){
   st.removedGuilds = st.removedGuilds || {};
   st.dismissedGuildKeys = st.dismissedGuildKeys || {};
   st.dismissedRequestIds = st.dismissedRequestIds || {};
+  st.guildApprovedAt = st.guildApprovedAt || {};
   st.removedGuilds[gName] = now;
   st.removedGuilds[gKey] = now;
   st.dismissedGuildKeys[gKey] = now;
+  if(st.guildApprovedAt[gKey]) delete st.guildApprovedAt[gKey];
+  if(st.guildApprovedAt[gName]) delete st.guildApprovedAt[gName];
   st.guilds = (st.guilds || []).filter(g => guildKeyNorm(g) !== gKey);
   (st.guildRequests || []).forEach(r => {
     if(r && guildKeyNorm(r.guildName) === gKey){
@@ -1105,7 +1122,7 @@ function ensureMemberRegistered(name, guildName){
     if((st.removedMembers || {})[name]) return;
   }
   const gNorm = isOwnerNow ? OWNER_GUILD : (normalizeGuildName(rawG) || PRIMARY_GUILD);
-  const nowTs = Date.now();
+  const nowTs = nextMonoTs();
 
   st.guilds = getAvailableGuilds(st);
   if(!isOwnerNow && gNorm !== PRIMARY_GUILD && !st.guilds.some(g => guildKeyNorm(g) === guildKeyNorm(gNorm))){
@@ -1218,6 +1235,11 @@ function mergeGuildState(target, incoming){
   const b = Object.assign(blankState(), incoming || {});
   const resolvedOwner = b.owner || a.owner || null;
 
+  const mergedApprovedAt = Object.assign({}, a.guildApprovedAt || {});
+  Object.keys(b.guildApprovedAt || {}).forEach(k => {
+    mergedApprovedAt[k] = Math.max(Number(mergedApprovedAt[k] || 0), Number((b.guildApprovedAt || {})[k] || 0));
+  });
+
   const mergedRemovedGuilds = Object.assign({}, a.removedGuilds || {}, b.removedGuilds || {});
   Object.keys(b.removedGuilds || {}).forEach(g => {
     if(g && guildKeyNorm(g) !== guildKeyNorm(PRIMARY_GUILD) && guildKeyNorm(g) !== guildKeyNorm(OWNER_GUILD)){
@@ -1240,7 +1262,7 @@ function mergeGuildState(target, incoming){
   const mergedGuilds = [PRIMARY_GUILD];
   const seenGuildKeys = new Set([guildKeyNorm(PRIMARY_GUILD), guildKeyNorm(OWNER_GUILD)]);
   [...(b.guilds || []), ...(a.guilds || [])].forEach(g => {
-    const norm = normalizeGuildName(g, mergedRemovedGuilds, mergedDismissedGuildKeys);
+    const norm = normalizeGuildName(g, mergedRemovedGuilds, mergedDismissedGuildKeys, mergedApprovedAt);
     const k = guildKeyNorm(norm);
     if(!norm || !k || seenGuildKeys.has(k)) return;
     seenGuildKeys.add(k);
@@ -1325,7 +1347,7 @@ function mergeGuildState(target, incoming){
     }
 
     const raw = String(pickGuild || '').trim();
-    if(raw && guildKeyNorm(raw) !== guildKeyNorm(PRIMARY_GUILD) && isGuildDeleted(raw, mergedRemovedGuilds, mergedDismissedGuildKeys)){
+    if(raw && guildKeyNorm(raw) !== guildKeyNorm(PRIMARY_GUILD) && isGuildDeleted(raw, mergedRemovedGuilds, mergedDismissedGuildKeys, mergedApprovedAt)){
       const guildDelTs = Math.max(
         mergedRemovedGuilds[raw] || 0,
         mergedRemovedGuilds[guildKeyNorm(raw)] || 0,
@@ -1337,7 +1359,7 @@ function mergeGuildState(target, incoming){
         return;
       }
     }
-    const norm = normalizeGuildName(raw, mergedRemovedGuilds, mergedDismissedGuildKeys);
+    const norm = normalizeGuildName(raw, mergedRemovedGuilds, mergedDismissedGuildKeys, mergedApprovedAt);
     if(!norm || guildKeyNorm(norm) === guildKeyNorm(OWNER_GUILD)){
       mergedGuildsMap[m] = PRIMARY_GUILD;
     }else{
@@ -1355,7 +1377,7 @@ function mergeGuildState(target, incoming){
   const mergedMembers = rawMembers.filter(m => {
     if(m === resolvedOwner) return true;
     const rawG = String(mergedGuildsMap[m] || '').trim();
-    if(rawG && guildKeyNorm(rawG) !== guildKeyNorm(PRIMARY_GUILD) && isGuildDeleted(rawG, mergedRemovedGuilds, mergedDismissedGuildKeys)) return false;
+    if(rawG && guildKeyNorm(rawG) !== guildKeyNorm(PRIMARY_GUILD) && isGuildDeleted(rawG, mergedRemovedGuilds, mergedDismissedGuildKeys, mergedApprovedAt)) return false;
     const delAt = mergedRemoved[m] || 0;
     if(!delAt) return true;
     const seenAt = mergedSeen[m] || 0;
@@ -1431,17 +1453,18 @@ function mergeGuildState(target, incoming){
     .slice(0, 150);
 
   const mergedBoards = mergeById(a.boards, b.boards).map(item =>
-    Object.assign({}, item, {guild: normalizeGuildName(item.guild, mergedRemovedGuilds, mergedDismissedGuildKeys) || PRIMARY_GUILD})
+    Object.assign({}, item, {guild: normalizeGuildName(item.guild, mergedRemovedGuilds, mergedDismissedGuildKeys, mergedApprovedAt) || PRIMARY_GUILD})
   );
   const mergedChats = mergeById(a.chats, b.chats).slice(0, 120).map(item =>
-    Object.assign({}, item, {guild: normalizeGuildName(item.guild, mergedRemovedGuilds, mergedDismissedGuildKeys) || PRIMARY_GUILD})
+    Object.assign({}, item, {guild: normalizeGuildName(item.guild, mergedRemovedGuilds, mergedDismissedGuildKeys, mergedApprovedAt) || PRIMARY_GUILD})
   );
   const mergedQuickLoot = mergeById(a.quickLootHistory, b.quickLootHistory).slice(0, 150).map(item =>
-    Object.assign({}, item, {guild: normalizeGuildName(item.guild, mergedRemovedGuilds, mergedDismissedGuildKeys) || PRIMARY_GUILD})
+    Object.assign({}, item, {guild: normalizeGuildName(item.guild, mergedRemovedGuilds, mergedDismissedGuildKeys, mergedApprovedAt) || PRIMARY_GUILD})
   );
 
   return {
     guilds: mergedGuilds,
+    guildApprovedAt: mergedApprovedAt,
     removedGuilds: mergedRemovedGuilds,
     dismissedRequestIds: mergedDismissedReqIds,
     dismissedGuildKeys: mergedDismissedGuildKeys,
@@ -1544,20 +1567,13 @@ function startLoginPolling(){
   loginPollTimer = setInterval(async () => {
     const appEl = document.getElementById('app');
     if(appEl && !appEl.classList.contains('hide')) return;
-    try{
-      const cached = JSON.parse(localStorage.getItem(cacheKey()) || 'null');
-      if(cached){
-        st = mergeGuildState(st, cached);
-        renderGuildOptions(selectedGuild);
-      }
-    }catch(_){}
     if(db){
       ensureRealtimeStateSubscription();
       await pullAndMergeServerState();
     }else{
       renderGuildOptions(selectedGuild);
     }
-  }, 1200);
+  }, 1500);
 }
 
 function stopLoginPolling(){
@@ -1618,6 +1634,11 @@ async function restoreSessionIfExists(){
     token = saved.token || '';
     if(!nick) return;
 
+    ensureSupabaseClient();
+    await fetchClientIp();
+    if(db) await pullAndMergeServerState();
+    if(!nick) return;
+
     if(role !== 'owner' && isGuildDeleted(selectedGuild)){
       forceLogoutDeletedGuildUser(selectedGuild, "'" + selectedGuild + "' 길드가 삭제되어 즉시 로그아웃되었습니다.");
       return;
@@ -1628,10 +1649,6 @@ async function restoreSessionIfExists(){
     applyLoggedInUI();
     render();
 
-    ensureSupabaseClient();
-    await fetchClientIp();
-    if(db) await pullAndMergeServerState();
-    if(!nick) return;
     if(getBannedIpInfo(myClientIp)){
       clearSession();
       resetUiToLoginScreen(nick, PRIMARY_GUILD, '차단(벤)된 IP입니다.');
@@ -1798,7 +1815,7 @@ async function startRealtime(){
             const gNorm = normalizeGuildName(metaGuildRaw);
             if(gNorm && guildKeyNorm(gNorm) !== guildKeyNorm(OWNER_GUILD)){
               const prevTs = Number((st.guildMembershipMeta[realNick] && st.guildMembershipMeta[realNick].ts) || 0);
-              if(seenTs >= prevTs){
+              if(seenTs > prevTs){
                 st.guildMembership[realNick] = gNorm;
                 st.guildMembershipMeta[realNick] = {guild:gNorm, ts:seenTs};
               }
@@ -1901,7 +1918,6 @@ async function enter(){
 
   const gChoice = document.getElementById('guildChoice');
   const rawChoice = (gChoice && gChoice.value) || selectedGuild || PRIMARY_GUILD;
-  const normChoice = normalizeGuildName(rawChoice);
   const nickEl = document.getElementById('nick');
   nick = (nickEl && nickEl.value ? nickEl.value : '').trim();
   const roleSel = document.getElementById('loginRoleType');
@@ -1921,6 +1937,7 @@ async function enter(){
     ensureSupabaseClient();
     await fetchClientIp();
     if(db) await pullAndMergeServerState();
+    const normChoice = normalizeGuildName(rawChoice);
     const ipBan = getBannedIpInfo(myClientIp);
     if(ipBan){
       const reasonText = ipBan.reason ? ' (사유: ' + ipBan.reason + ')' : '';
@@ -2036,14 +2053,24 @@ async function writeState(){
   await pushStateToServer();
 }
 
-function leave(){
+async function leave(){
   const prevNick = nick;
   clearSession();
   stopHeartbeat();
+  if(db){
+    try{
+      const resp = await db.from('guild_state').select('data').eq('guild_key', guildKey).maybeSingle();
+      if(!resp.error && resp.data && resp.data.data){
+        st = mergeGuildState(st, resp.data.data);
+      }
+    }catch(_){}
+  }
   if(prevNick && st.lastSeen && st.lastSeen[prevNick]){
     delete st.lastSeen[prevNick];
-    try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
-    pushStateToServer();
+  }
+  try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
+  if(db){
+    try{await db.from('guild_state').upsert({guild_key: guildKey, data: st});}catch(_){}
   }
   resetUiToLoginScreen(prevNick, PRIMARY_GUILD, '');
 }

@@ -625,6 +625,9 @@ function onGuildChoiceChange(){
   if(sel && sel.value){
     const norm = normalizeGuildName(sel.value);
     selectedGuild = (norm && norm !== OWNER_GUILD) ? norm : PRIMARY_GUILD;
+    if(selectedGuild !== PRIMARY_GUILD && !getAvailableGuilds(st).includes(selectedGuild)){
+      st.guilds = [...getAvailableGuilds(st), selectedGuild];
+    }
     try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
     const count = getAvailableGuilds(st).length;
     setConnectionStatus('서버 연동 완료 · ' + selectedGuild + ' 길드 (' + count + '개)');
@@ -1438,6 +1441,13 @@ function startLoginPolling(){
   loginPollTimer = setInterval(async () => {
     const appEl = document.getElementById('app');
     if(appEl && !appEl.classList.contains('hide')) return;
+    try{
+      const cached = JSON.parse(localStorage.getItem(cacheKey()) || 'null');
+      if(cached){
+        st = mergeGuildState(st, cached);
+        renderGuildOptions(selectedGuild);
+      }
+    }catch(_){}
     if(db){
       ensureRealtimeStateSubscription();
       await pullAndMergeServerState();
@@ -1765,8 +1775,13 @@ async function verifyRoleOnLogin(roleType, pw, uPw){
 
 async function enter(){
   if(entering) return;
+  try{
+    const cached = JSON.parse(localStorage.getItem(cacheKey()) || 'null');
+    if(cached) st = mergeGuildState(st, cached);
+  }catch(_){}
+
   const gChoice = document.getElementById('guildChoice');
-  const rawChoice = (gChoice && gChoice.value) || PRIMARY_GUILD;
+  const rawChoice = (gChoice && gChoice.value) || selectedGuild || PRIMARY_GUILD;
   const normChoice = normalizeGuildName(rawChoice);
   const nickEl = document.getElementById('nick');
   nick = (nickEl && nickEl.value ? nickEl.value : '').trim();

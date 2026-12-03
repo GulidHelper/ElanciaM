@@ -133,7 +133,7 @@
       <div id="guildRequestBox" class="req-box hide">
         <h3 style="margin:0 0 6px">길드 등록 요청</h3>
         <p class="muted" style="margin:0 0 8px">등록을 요청하는 길드 정보를 입력하면 고유관리자 승인 후 길드 선택 항목에 추가됩니다.</p>
-        <input id="reqGuildName" placeholder="등록할 길드명 (예: 신화길드)" maxlength="24">
+        <input id="reqGuildName" placeholder="등록할 길드명 (예: 테스트)" maxlength="24">
         <input id="reqApplicantNick" placeholder="신청자 닉네임" maxlength="24">
         <input id="reqNote" placeholder="길드 소개 또는 요청 메모 (선택)" maxlength="80">
         <button id="submitGuildReqBtn" type="button" style="width:100%;margin-top:6px" onclick="submitGuildRequest()">등록 신청 제출</button>
@@ -625,6 +625,7 @@ function onGuildChoiceChange(){
   if(sel && sel.value){
     const norm = normalizeGuildName(sel.value);
     selectedGuild = (norm && norm !== OWNER_GUILD) ? norm : PRIMARY_GUILD;
+    try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
     const count = getAvailableGuilds(st).length;
     setConnectionStatus('서버 연동 완료 · ' + selectedGuild + ' 길드 (' + count + '개)');
   }
@@ -1154,23 +1155,23 @@ function mergeGuildState(target, incoming){
   const b = Object.assign(blankState(), incoming || {});
   const resolvedOwner = b.owner || a.owner || null;
 
-  const mergedRemovedGuilds = Object.assign({}, a.removedGuilds || {});
+  const mergedRemovedGuilds = Object.assign({}, a.removedGuilds || {}, b.removedGuilds || {});
   Object.keys(b.removedGuilds || {}).forEach(g => {
     if(g && guildKeyNorm(g) !== guildKeyNorm(PRIMARY_GUILD) && guildKeyNorm(g) !== guildKeyNorm(OWNER_GUILD)){
-      mergedRemovedGuilds[g] = Math.max(mergedRemovedGuilds[g] || 0, b.removedGuilds[g] || 0);
+      mergedRemovedGuilds[g] = Math.max((a.removedGuilds && a.removedGuilds[g]) || 0, b.removedGuilds[g] || 0);
     }
   });
 
-  const mergedDismissedGuildKeys = Object.assign({}, a.dismissedGuildKeys || {});
+  const mergedDismissedGuildKeys = Object.assign({}, a.dismissedGuildKeys || {}, b.dismissedGuildKeys || {});
   Object.keys(b.dismissedGuildKeys || {}).forEach(k => {
     if(k && k !== guildKeyNorm(PRIMARY_GUILD) && k !== guildKeyNorm(OWNER_GUILD)){
-      mergedDismissedGuildKeys[k] = Math.max(mergedDismissedGuildKeys[k] || 0, b.dismissedGuildKeys[k] || 0);
+      mergedDismissedGuildKeys[k] = Math.max((a.dismissedGuildKeys && a.dismissedGuildKeys[k]) || 0, b.dismissedGuildKeys[k] || 0);
     }
   });
 
-  const mergedDismissedReqIds = Object.assign({}, a.dismissedRequestIds || {});
+  const mergedDismissedReqIds = Object.assign({}, a.dismissedRequestIds || {}, b.dismissedRequestIds || {});
   Object.keys(b.dismissedRequestIds || {}).forEach(idKey => {
-    mergedDismissedReqIds[idKey] = Math.max(mergedDismissedReqIds[idKey] || 0, b.dismissedRequestIds[idKey] || 0);
+    mergedDismissedReqIds[idKey] = Math.max((a.dismissedRequestIds && a.dismissedRequestIds[idKey]) || 0, b.dismissedRequestIds[idKey] || 0);
   });
 
   const mergedGuilds = [PRIMARY_GUILD];

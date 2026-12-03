@@ -23,6 +23,7 @@
     .muted{color:#9cabc4;font-size:12px;line-height:1.45}
     .pill{display:inline-flex;align-items:center;gap:4px;background:#293956;border-radius:99px;padding:4px 9px;font-size:11px;white-space:nowrap;line-height:1.2}
     .online-pill{display:inline-flex;align-items:center;background:#123d2f;color:#8ddfbd;border:1px solid #276e56;border-radius:99px;padding:4px 9px;font-size:11px;white-space:nowrap;line-height:1.2}
+    .nick-box{display:inline-flex;align-items:center;justify-content:center;background:#1e2d47;color:#ffd66e;border:1px solid #4c628a;border-radius:10px;padding:9px 12px;margin:2px;font-size:13px;font-weight:800;line-height:1.25;white-space:nowrap}
     .tabs{position:sticky;top:0;z-index:5;background:#0b1120;padding:7px 0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
     .tabs button{font-size:12px;padding:9px 2px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .page{display:none}.page.on{display:block}
@@ -92,7 +93,7 @@
     .bottom{color:#687894;text-align:center;font-size:11px;padding:20px}
     @media(max-width:480px){
       .tabs button{font-size:11px;padding:8px 1px}
-      button{padding:8px 10px;font-size:12px}
+      button, .nick-box{padding:8px 10px;font-size:12px}
       .timer{font-size:18px}
       .loot-item-qty{flex:0 0 76px;width:76px;padding:11px 6px}
     }
@@ -156,7 +157,7 @@
       </div>
     </div>
     <div class="brand-user">
-      <span id="myNick" class="pill"></span>
+      <span id="myNick" class="nick-box"></span>
       <button type="button" class="secondary" onclick="leave()">로그아웃</button>
     </div>
   </header>
@@ -488,6 +489,24 @@ function nickKeyNorm(name){
   return String(name || '').trim().toLowerCase();
 }
 
+function resolveActiveNick(){
+  if(nick && String(nick).trim()) return String(nick).trim();
+  try{
+    const raw = sessionStorage.getItem(SESSION_STORAGE_KEY) || localStorage.getItem(SESSION_STORAGE_KEY);
+    if(raw){
+      const parsed = JSON.parse(raw);
+      if(parsed && parsed.nick && String(parsed.nick).trim()){
+        return String(parsed.nick).trim();
+      }
+    }
+  }catch(_){}
+  const inp = document.getElementById('nick');
+  if(inp && inp.value && String(inp.value).trim()){
+    return String(inp.value).trim();
+  }
+  return '';
+}
+
 function isOwnerUser(userName, stateObj){
   const src = stateObj || st || {};
   return Boolean(userName && src.owner && nickKeyNorm(userName) === nickKeyNorm(src.owner));
@@ -585,14 +604,16 @@ function participantsFromMeta(meta){
 const SESSION_STORAGE_KEY = 'tyr_active_session_v1';
 function saveSession(){
   try{
-    if(!nick){
+    const curNick = resolveActiveNick();
+    if(!curNick){
       localStorage.removeItem(SESSION_STORAGE_KEY);
       sessionStorage.removeItem(SESSION_STORAGE_KEY);
       return;
     }
+    nick = curNick;
     const effGuild = role === 'owner' ? OWNER_GUILD : (normalizeGuildName(selectedGuild) || PRIMARY_GUILD);
     const payload = JSON.stringify({
-      nick:nick,
+      nick:curNick,
       token:token,
       role:role,
       guildKey:guildKey,
@@ -735,7 +756,7 @@ function isMemberInGuild(memberName, targetGuild){
 
 function getScopedMembers(targetGuild){
   const gName = normalizeGuildName(targetGuild || selectedGuild || PRIMARY_GUILD) || PRIMARY_GUILD;
-  const activeNick = String(nick || (document.getElementById('nick') && document.getElementById('nick').value) || '').trim();
+  const activeNick = resolveActiveNick();
   const baseList = [...new Set([
     ...(st.members || []),
     ...Object.keys(st.guildMembership || {}),
@@ -1125,6 +1146,8 @@ function forceOneTimeLogoutOnOpRevoked(){
 }
 
 function syncCurrentUserRole(notifyOnDemote){
+  const curNick = resolveActiveNick();
+  if(curNick && !nick) nick = curNick;
   if(!nick){ role = 'member'; token = ''; return false; }
   if(shouldForceLogoutMember()){
     return forceLogoutRemovedMember(nick, '길드원 목록에서 삭제되어 로그인 화면으로 복귀했습니다.');
@@ -1219,7 +1242,7 @@ function ensureMemberRegistered(name, guildName, isFreshLogin){
 function getOnlineMembers(){
   const now = Date.now();
   const seenMap = st.lastSeen || {};
-  const activeNick = String(nick || (document.getElementById('nick') && document.getElementById('nick').value) || '').trim();
+  const activeNick = resolveActiveNick();
   const pState = (presenceChannel && typeof presenceChannel.presenceState === 'function') ? (presenceChannel.presenceState() || {}) : {};
   const presenceNicks = new Set();
   Object.keys(pState).forEach(u => {
@@ -1430,19 +1453,19 @@ function mergeGuildState(target, incoming){
     let pickGuild = '';
     let pickTs = 0;
     if(mA && mB){
-      if(Number(mA.ts || 0) >= Number(mB.ts || 0)){
-        pickGuild = mA.guild || (a.guildMembership && a.guildMembership[m]) || (b.guildMembership && b.guildMembership[m]) || '';
-        pickTs = Number(mA.ts || 0);
-      }else{
+      if(Number(mB.ts || 0) >= Number(mA.ts || 0)){
         pickGuild = mB.guild || (b.guildMembership && b.guildMembership[m]) || (a.guildMembership && a.guildMembership[m]) || '';
         pickTs = Number(mB.ts || 0);
+      }else{
+        pickGuild = mA.guild || (a.guildMembership && a.guildMembership[m]) || (b.guildMembership && b.guildMembership[m]) || '';
+        pickTs = Number(mA.ts || 0);
       }
-    }else if(mA){
-      pickGuild = mA.guild || (a.guildMembership && a.guildMembership[m]) || '';
-      pickTs = Number(mA.ts || 0);
     }else if(mB){
       pickGuild = mB.guild || (b.guildMembership && b.guildMembership[m]) || '';
       pickTs = Number(mB.ts || 0);
+    }else if(mA){
+      pickGuild = mA.guild || (a.guildMembership && a.guildMembership[m]) || '';
+      pickTs = Number(mA.ts || 0);
     }else{
       pickGuild = (b.guildMembership && b.guildMembership[m]) || (a.guildMembership && a.guildMembership[m]) || PRIMARY_GUILD;
       pickTs = Number(mergedSeen[m] || 0);
@@ -1481,7 +1504,7 @@ function mergeGuildState(target, incoming){
     mergedMembershipMeta[resolvedOwner] = {guild:OWNER_GUILD, ts:Math.max((mergedMembershipMeta[resolvedOwner] && mergedMembershipMeta[resolvedOwner].ts) || 0, 1)};
   }
 
-  const rawMembers = [...new Set([...(a.members || []), ...(b.members || []), ...Object.keys(mergedGuildsMap), ...(resolvedOwner ? [resolvedOwner] : [])])].filter(Boolean);
+  const rawMembers = [...new Set([...(b.members || []), ...(a.members || []), ...Object.keys(mergedGuildsMap), ...(resolvedOwner ? [resolvedOwner] : [])])].filter(Boolean);
   const mergedMembers = rawMembers.filter(m => {
     if(resolvedOwner && nickKeyNorm(m) === nickKeyNorm(resolvedOwner)) return true;
     const rawG = String(mergedGuildsMap[m] || '').trim();
@@ -1494,18 +1517,9 @@ function mergeGuildState(target, incoming){
   });
 
   Object.keys(mergedGuildsMap).forEach(m => {
-    if(!mergedMembers.includes(m)){
+    if(!mergedMembers.some(x => nickKeyNorm(x) === nickKeyNorm(m))){
       delete mergedGuildsMap[m];
       delete mergedMembershipMeta[m];
-    }
-  });
-
-  Object.keys(mergedRemoved).forEach(m => {
-    if(!mergedMembers.includes(m)){
-      delete mergedGuildsMap[m];
-      delete mergedMembershipMeta[m];
-      if(mergedMemberIps[m]) delete mergedMemberIps[m];
-      if(mergedSeen[m]) delete mergedSeen[m];
     }
   });
 
@@ -1524,9 +1538,6 @@ function mergeGuildState(target, incoming){
     if(revAt >= grAt && !(resolvedOwner && nickKeyNorm(m) === nickKeyNorm(resolvedOwner))){
       delete mergedAdminPws[m];
     }
-  });
-  Object.keys(mergedRemoved).forEach(m => {
-    if(!mergedMembers.includes(m)) delete mergedAdminPws[m];
   });
 
   const mergedMemberPws = Object.assign({}, a.memberPws || {}, b.memberPws || {});
@@ -1657,7 +1668,11 @@ function ensureRealtimeStateSubscription(){
           toast('새 관리자 공지: ' + latest.title);
         }
         st = mergeGuildState(st, incoming);
-        if(nick) ensureMemberRegistered(nick, selectedGuild, false);
+        const activeNick = resolveActiveNick();
+        if(activeNick){
+          nick = activeNick;
+          ensureMemberRegistered(activeNick, selectedGuild, false);
+        }
         renderGuildOptions(selectedGuild);
         try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
         if(nick){
@@ -1713,8 +1728,8 @@ async function initSupabase(){
 
 function applyLoggedInUI(){
   stopLoginPolling();
-  const activeNick = String(nick || (document.getElementById('nick') && document.getElementById('nick').value) || '').trim();
-  if(activeNick && !nick) nick = activeNick;
+  const activeNick = resolveActiveNick();
+  if(activeNick) nick = activeNick;
   const displayGuild = role === 'owner' ? OWNER_GUILD : (normalizeGuildName(selectedGuild) || PRIMARY_GUILD);
   selectedGuild = displayGuild;
   renderGuildOptions(displayGuild === OWNER_GUILD ? PRIMARY_GUILD : displayGuild, true);
@@ -1729,7 +1744,7 @@ function applyLoggedInUI(){
   if(loginEl) loginEl.classList.add('hide');
   if(appEl) appEl.classList.remove('hide');
   const myNickEl = document.getElementById('myNick');
-  if(myNickEl) myNickEl.textContent = (nick ? nick + ' · ' : '') + displayGuild;
+  if(myNickEl) myNickEl.textContent = nick || '';
 }
 
 async function restoreSessionIfExists(){
@@ -1920,7 +1935,11 @@ function ensureBroadcastChannel(){
     }).on('broadcast', {event:'state_update'}, ({payload}) => {
       if(payload && payload.data){
         st = mergeGuildState(st, payload.data);
-        if(nick) ensureMemberRegistered(nick, selectedGuild, false);
+        const activeNick = resolveActiveNick();
+        if(activeNick){
+          nick = activeNick;
+          ensureMemberRegistered(activeNick, selectedGuild, false);
+        }
         renderGuildOptions(selectedGuild);
         if(nick && syncCurrentUserRole(true)) return;
         try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
@@ -1950,7 +1969,11 @@ async function pullAndMergeServerState(){
     }
     if(resp.data && resp.data.data){
       st = mergeGuildState(st, resp.data.data);
-      if(nick) ensureMemberRegistered(nick, selectedGuild, false);
+      const activeNick = resolveActiveNick();
+      if(activeNick){
+        nick = activeNick;
+        ensureMemberRegistered(activeNick, selectedGuild, false);
+      }
       renderGuildOptions(selectedGuild);
       try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
       if(nick){
@@ -2127,17 +2150,20 @@ async function enter(){
     if(ipBan){
       const reasonText = ipBan.reason ? ' (사유: ' + ipBan.reason + ')' : '';
       nick = '';
+      clearSession();
       return toast('차단(벤)된 IP(' + normalizeIp(myClientIp) + ')입니다.' + reasonText);
     }
 
     const ok = await verifyRoleOnLogin(roleType, pw, uPw);
     if(!ok){
       nick = '';
+      clearSession();
       return;
     }
 
     if(role !== 'owner' && !normChoice){
       nick = '';
+      clearSession();
       renderGuildOptions(PRIMARY_GUILD, true);
       return toast('삭제된 길드에는 입장할 수 없습니다. 폭군 길드를 선택해 주세요.');
     }
@@ -2388,7 +2414,7 @@ async function delBossLog(id){
 }
 
 async function toggleMyBossJoin(id, bossName){
-  const me = String(nick || (document.getElementById('nick') && document.getElementById('nick').value) || '').trim();
+  const me = resolveActiveNick();
   if(!me) return toast('로그인 후 참여를 선택할 수 있습니다');
   nick = me;
   ensureDefaultBosses();
@@ -3138,8 +3164,8 @@ function render(){
   renderGuildOptions(selectedGuild === OWNER_GUILD ? PRIMARY_GUILD : selectedGuild);
   const appEl = document.getElementById('app');
   if(!appEl || appEl.classList.contains('hide')) return;
-  const fallbackNick = String(nick || (document.getElementById('nick') && document.getElementById('nick').value) || '').trim();
-  if(fallbackNick && !nick) nick = fallbackNick;
+  const fallbackNick = resolveActiveNick();
+  if(fallbackNick) nick = fallbackNick;
   if(!nick) return;
   if(syncCurrentUserRole(true)) return;
   const hasAdmin = canAdmin();
@@ -3154,7 +3180,7 @@ function render(){
   const gAffEl = document.getElementById('guildAffiliation');
   if(gAffEl) gAffEl.textContent = '소속 : ' + activeGuild;
   const myNickEl = document.getElementById('myNick');
-  if(myNickEl) myNickEl.textContent = nick + ' · ' + activeGuild;
+  if(myNickEl) myNickEl.textContent = nick;
   const roleEl = document.getElementById('role');
   if(roleEl) roleEl.textContent = roleLabel();
   const dateEl = document.getElementById('date');

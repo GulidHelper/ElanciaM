@@ -963,6 +963,9 @@ function resetUiToLoginScreen(savedNick, savedGuild, message){
   if(appEl) appEl.classList.add('hide');
   if(loginEl) loginEl.classList.remove('hide');
   startLoginPolling();
+  if(db){
+    pullAndMergeServerState().then(() => renderGuildOptions(savedGuild || selectedGuild));
+  }
   if(message) toast(message);
 }
 
@@ -1418,14 +1421,14 @@ function startLoginPolling(){
     }else{
       renderGuildOptions(selectedGuild);
     }
-  }, 4000);
+  }, 1200);
 }
 
 function stopLoginPolling(){
   if(loginPollTimer){ clearInterval(loginPollTimer); loginPollTimer = null; }
 }
 
-function initSupabase(){
+async function initSupabase(){
   renderGuildOptions(PRIMARY_GUILD, true);
   setConnectionStatus('서버 연동 확인 중 · 폭군 길드');
   try{
@@ -1442,8 +1445,9 @@ function initSupabase(){
 
   ensureBroadcastChannel();
   ensureRealtimeStateSubscription();
-  pullAndMergeServerState();
   startLoginPolling();
+  await pullAndMergeServerState();
+  renderGuildOptions(selectedGuild);
 }
 
 function applyLoggedInUI(){
@@ -2991,6 +2995,7 @@ document.addEventListener('visibilitychange', () => {
   if(document.visibilityState === 'visible'){
     if(db){
       pullAndMergeServerState().then(() => {
+        renderGuildOptions(selectedGuild);
         if(nick){
           ensureMemberRegistered(nick, selectedGuild);
           return pushStateToServer().then(() => render());
@@ -3000,8 +3005,10 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-initSupabase();
-restoreSessionIfExists();
+(async () => {
+  await initSupabase();
+  await restoreSessionIfExists();
+})();
 </script>
 </body>
 </html>

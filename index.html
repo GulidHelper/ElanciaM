@@ -34,6 +34,9 @@ textarea{min-height:85px}
 .loot-item-qty{flex:0 0 92px;width:92px;margin:0;text-align:center}
 .loot-item-del{flex:0 0 auto;margin:0;padding:10px 11px}
 .loot-item-group{background:#0d1728;border:1px solid #263652;border-radius:12px;padding:10px;margin:8px 0}
+.quick-summary-row{background:#0d1728;border:1px solid #283a58;border-radius:10px;padding:9px 11px;margin-top:6px;font-size:13px;line-height:1.5;color:#f3f5fb}
+.quick-summary-nick{color:#ffd66e;font-weight:800}
+.quick-summary-items{color:#c7ffed;font-weight:600}
 .item{background:#101a2b;border:1px solid #2c3c58;border-radius:12px;padding:12px;margin:8px 0}
 .boss-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .boss-title-wrap{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
@@ -261,7 +264,7 @@ textarea{min-height:85px}
   <div id="quickLoot" class="subpage">
     <div class="panel">
       <h3>⚡ 빠른분배</h3>
-      <p class="muted" style="margin-top:0">참여자를 선택한 뒤 아이템명과 수량을 입력하고 <b>분배시작</b>을 누르면 자동으로 배분되며 길드원 전체가 볼 수 있도록 기록됩니다.</p>
+      <p class="muted" style="margin-top:0">참여자를 선택한 뒤 아이템명과 수량을 입력하고 <b>분배시작</b>을 누르면 수량만큼 완전 무작위 배분되며 길드원 전체가 볼 수 있도록 기록됩니다.</p>
       <h4>참여자 선택 <span class="pill">다음 분배에도 유지됨</span></h4>
       <div id="quickLootPeople" class="list"></div>
       <div class="row">
@@ -1507,30 +1510,37 @@ function removeQuickLootItemRow(uid){
   renderQuickLootItemRows();
 }
 
-function shuffleArray(arr){
-  const copy=[...arr];
-  for(let i=copy.length-1;i>0;i--){
-    const j=Math.floor(Math.random()*(i+1));
-    [copy[i],copy[j]]=[copy[j],copy[i]];
-  }
-  return copy;
-}
-
+// 수량(qty)의 각 1개마다 참여자 중 한 명을 독립적으로 완전 무작위 추첨
 function allocateQtyAmongParticipants(participants,qty){
   const counts=new Map(participants.map(p=>[p,0]));
-  let remaining=qty;
-  while(remaining>0){
-    const pool=shuffleArray(participants);
-    const take=Math.min(remaining,pool.length);
-    for(let i=0;i<take;i++){
-      const target=pool[i];
-      counts.set(target,(counts.get(target)||0)+1);
-      remaining--;
-    }
+  for(let i=0;i<qty;i++){
+    const pickIdx=Math.floor(Math.random()*participants.length);
+    const chosen=participants[pickIdx];
+    counts.set(chosen,(counts.get(chosen)||0)+1);
   }
   return participants
     .map(p=>({name:p,count:counts.get(p)||0}))
     .filter(a=>a.count>0);
+}
+
+// 기록/송출용: 닉네임별 획득 아이템 목록 집계 ("닉네임 : 아이템1 (1개)  아이템2 (4개)")
+function buildUserSummaryLines(itemResults, participants){
+  const byUser=new Map();
+  (participants||[]).forEach(p=>byUser.set(p,[]));
+  (itemResults||[]).forEach(it=>{
+    (it.allocations||[]).forEach(a=>{
+      if(!byUser.has(a.name))byUser.set(a.name,[]);
+      byUser.get(a.name).push({itemName:it.name,count:a.count});
+    });
+  });
+  const lines=[];
+  byUser.forEach((entries,userName)=>{
+    if(entries.length>0){
+      const itemsText=entries.map(e=>`${esc(e.itemName)} (${e.count}개)`).join('  ');
+      lines.push(`<div class="quick-summary-row"><span class="quick-summary-nick">${esc(userName)}</span> : <span class="quick-summary-items">${itemsText}</span></div>`);
+    }
+  });
+  return lines;
 }
 
 async function runQuickLoot(){
@@ -1575,16 +1585,12 @@ async function runQuickLoot(){
   quickLootItemRows=[{uid:nextQuickLootRowUid++,name:'',qty:1}];
   renderQuickLootItemRows();
 
+  const summaryLines=buildUserSummaryLines(itemResults,participants);
   const latestBox=document.getElementById('quickLootLatest');
   if(latestBox){
     latestBox.innerHTML=`<div class="notice" style="margin-top:10px">
-      <b>⚡ 빠른분배 완료! (${itemResults.map(x=>`${esc(x.name)} ×${x.qty}`).join(', ')})</b>
-      ${itemResults.map(x=>`
-        <div style="margin-top:6px">
-          <div class="muted" style="color:#e6edf8;font-weight:700">• ${esc(x.name)} (${x.qty}개)</div>
-          <div class="list" style="margin-top:4px">${x.allocations.map(a=>`<span class="online-chip">🏆 ${esc(a.name)} ${a.count}개</span>`).join('')}</div>
-        </div>
-      `).join('')}
+      <b>⚡ 빠른분배 결과 송출</b>
+      <div style="margin-top:6px">${summaryLines.join('')||'<div class="muted">당첨 내역 없음</div>'}</div>
     </div>`;
   }
 
@@ -1977,18 +1983,13 @@ function render(){
         ?q.items
         :[{name:q.item||'아이템',qty:q.qty||1,allocations:Array.isArray(q.allocations)?q.allocations:[]}];
       const summaryBadges=itemsList.map(it=>`<span class="pill">${esc(it.name)} ×${it.qty||1}</span>`).join('');
+      const summaryLines=buildUserSummaryLines(itemsList,q.participants||[]);
       return `<div class="item">
         <div class="boss-log-top">
           <div class="list"><span>⚡</span>${summaryBadges}<span class="pill">진행: ${esc(q.by||'-')} (${esc(q.guild||'폭군')})</span></div>
           <span class="boss-log-time">🕒 ${formatFullDateTime(q.time||q.id)}</span>
         </div>
-        ${itemsList.map(it=>{
-          const allocs=Array.isArray(it.allocations)?it.allocations:[];
-          return `<div style="margin-top:8px">
-            <div class="muted" style="color:#e6edf8;font-weight:700;margin-bottom:4px">• ${esc(it.name)} (${it.qty||1}개)</div>
-            <div class="list">${allocs.map(a=>`<span class="online-chip">🏆 ${esc(a.name)} ${a.count}개</span>`).join('')||'<span class="muted">배분 내역 없음</span>'}</div>
-          </div>`;
-        }).join('')}
+        <div style="margin-top:6px">${summaryLines.join('')||'<div class="muted">당첨 내역 없음</div>'}</div>
         <div style="margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
           <div class="muted">참여 인원 (${(q.participants||[]).length}명): ${(q.participants||[]).map(esc).join(', ')||'-'}</div>
           ${canAdmin()?`<button type="button" class="red" style="padding:4px 8px;font-size:11px" onclick="delQuickLootLog(${q.id})">기록 삭제</button>`:''}

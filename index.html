@@ -735,7 +735,12 @@ function isMemberInGuild(memberName, targetGuild){
 
 function getScopedMembers(targetGuild){
   const gName = normalizeGuildName(targetGuild || selectedGuild || PRIMARY_GUILD) || PRIMARY_GUILD;
-  const baseList = [...new Set([...(st.members || []), ...(nick && !isOwnerUser(nick) && !isMemberRemovedOrKicked(nick) ? [nick] : [])])];
+  const activeNick = String(nick || (document.getElementById('nick') && document.getElementById('nick').value) || '').trim();
+  const baseList = [...new Set([
+    ...(st.members || []),
+    ...Object.keys(st.guildMembership || {}),
+    ...(activeNick && !isOwnerUser(activeNick) && !isMemberRemovedOrKicked(activeNick) ? [activeNick] : [])
+  ])];
   return baseList.filter(m => isMemberInGuild(m, gName));
 }
 
@@ -1170,15 +1175,16 @@ function saveLocal(){
 }
 
 function ensureMemberRegistered(name, guildName, isFreshLogin){
-  if(!name) return;
-  const isOwnerNow = (role === 'owner' && name === nick) || isOwnerUser(name);
-  if(!isOwnerNow && !isFreshLogin && isMemberRemovedOrKicked(name)){
+  const cleanName = String(name || '').trim();
+  if(!cleanName) return;
+  const isOwnerNow = (role === 'owner' && cleanName === nick) || isOwnerUser(cleanName);
+  if(!isOwnerNow && !isFreshLogin && isMemberRemovedOrKicked(cleanName)){
     return;
   }
-  const rawG = isOwnerNow ? OWNER_GUILD : String(guildName || selectedGuild || '').trim();
+  const rawG = isOwnerNow ? OWNER_GUILD : String(guildName || selectedGuild || PRIMARY_GUILD).trim();
   if(!isOwnerNow){
-    if(!rawG || guildKeyNorm(rawG) === guildKeyNorm(OWNER_GUILD)) return;
-    if(guildKeyNorm(rawG) !== guildKeyNorm(PRIMARY_GUILD) && isGuildDeleted(rawG)) return;
+    if(guildKeyNorm(rawG) === guildKeyNorm(OWNER_GUILD)) return;
+    if(rawG && guildKeyNorm(rawG) !== guildKeyNorm(PRIMARY_GUILD) && isGuildDeleted(rawG)) return;
   }
   const gNorm = isOwnerNow ? OWNER_GUILD : (normalizeGuildName(rawG) || PRIMARY_GUILD);
   const nowTs = nextMonoTs();
@@ -1195,22 +1201,25 @@ function ensureMemberRegistered(name, guildName, isFreshLogin){
   st.memberIps = st.memberIps || {};
   st.lastSeen = st.lastSeen || {};
   if(isFreshLogin || isOwnerNow){
-    if(st.removedMembers[name]) delete st.removedMembers[name];
+    if(st.removedMembers[cleanName]) delete st.removedMembers[cleanName];
     Object.keys(st.removedMembers).forEach(k => {
-      if(nickKeyNorm(k) === nickKeyNorm(name)) delete st.removedMembers[k];
+      if(nickKeyNorm(k) === nickKeyNorm(cleanName)) delete st.removedMembers[k];
     });
   }
-  if(!st.members.includes(name)) st.members.push(name);
-  st.guildMembership[name] = gNorm;
-  const prevMetaTs = Number((st.guildMembershipMeta[name] && st.guildMembershipMeta[name].ts) || 0);
-  st.guildMembershipMeta[name] = {guild:gNorm, ts:Math.max(nowTs, prevMetaTs + 1)};
-  if(myClientIp) st.memberIps[name] = normalizeIp(myClientIp);
-  st.lastSeen[name] = Math.max(Number(st.lastSeen[name] || 0), nowTs);
+  if(!st.members.some(m => nickKeyNorm(m) === nickKeyNorm(cleanName))){
+    st.members.push(cleanName);
+  }
+  st.guildMembership[cleanName] = gNorm;
+  const prevMetaTs = Number((st.guildMembershipMeta[cleanName] && st.guildMembershipMeta[cleanName].ts) || 0);
+  st.guildMembershipMeta[cleanName] = {guild:gNorm, ts:Math.max(nowTs, prevMetaTs + 1)};
+  if(myClientIp) st.memberIps[cleanName] = normalizeIp(myClientIp);
+  st.lastSeen[cleanName] = Math.max(Number(st.lastSeen[cleanName] || 0), nowTs);
 }
 
 function getOnlineMembers(){
   const now = Date.now();
   const seenMap = st.lastSeen || {};
+  const activeNick = String(nick || (document.getElementById('nick') && document.getElementById('nick').value) || '').trim();
   const pState = (presenceChannel && typeof presenceChannel.presenceState === 'function') ? (presenceChannel.presenceState() || {}) : {};
   const presenceNicks = new Set();
   Object.keys(pState).forEach(u => {
@@ -1222,7 +1231,7 @@ function getOnlineMembers(){
     ...(st.members || []),
     ...Object.keys(seenMap),
     ...presenceNicks,
-    ...(nick && !isMemberRemovedOrKicked(nick) ? [nick] : [])
+    ...(activeNick && !isMemberRemovedOrKicked(activeNick) ? [activeNick] : [])
   ])].filter(n => {
     if(!n) return false;
     if(isOwnerUser(n)) return true;
@@ -1236,7 +1245,7 @@ function getOnlineMembers(){
     : baseList.filter(m => isMemberInGuild(m, selectedGuild));
 
   return scoped.filter(n =>
-    (n === nick && !!nick && !isMemberRemovedOrKicked(n)) ||
+    (n === activeNick && !!activeNick && !isMemberRemovedOrKicked(n)) ||
     presenceNicks.has(n) ||
     (seenMap[n] && (now - Number(seenMap[n])) <= ONLINE_WINDOW_MS)
   );
@@ -1704,11 +1713,13 @@ async function initSupabase(){
 
 function applyLoggedInUI(){
   stopLoginPolling();
+  const activeNick = String(nick || (document.getElementById('nick') && document.getElementById('nick').value) || '').trim();
+  if(activeNick && !nick) nick = activeNick;
   const displayGuild = role === 'owner' ? OWNER_GUILD : (normalizeGuildName(selectedGuild) || PRIMARY_GUILD);
   selectedGuild = displayGuild;
   renderGuildOptions(displayGuild === OWNER_GUILD ? PRIMARY_GUILD : displayGuild, true);
   const nickInp = document.getElementById('nick');
-  if(nickInp) nickInp.value = nick;
+  if(nickInp && nick) nickInp.value = nick;
   const gTitle = document.getElementById('guildTitle');
   if(gTitle) gTitle.textContent = '실시간 길드 시스템';
   const gAff = document.getElementById('guildAffiliation');
@@ -1718,7 +1729,7 @@ function applyLoggedInUI(){
   if(loginEl) loginEl.classList.add('hide');
   if(appEl) appEl.classList.remove('hide');
   const myNickEl = document.getElementById('myNick');
-  if(myNickEl) myNickEl.textContent = nick + ' · ' + displayGuild;
+  if(myNickEl) myNickEl.textContent = (nick ? nick + ' · ' : '') + displayGuild;
 }
 
 async function restoreSessionIfExists(){
@@ -1734,7 +1745,16 @@ async function restoreSessionIfExists(){
     token = saved.token || '';
     if(!nick) return;
 
+    try{
+      const cached = JSON.parse(localStorage.getItem(cacheKey()) || 'null');
+      if(cached) st = mergeGuildState(st, cached);
+    }catch(_){}
+
     ensureSupabaseClient();
+    ensureMemberRegistered(nick, selectedGuild, false);
+    applyLoggedInUI();
+    render();
+
     await fetchClientIp();
     if(db) await pullAndMergeServerState();
     if(!nick) return;
@@ -1853,7 +1873,28 @@ function ensureBroadcastChannel(){
   if(!db || broadcastChannel) return;
   try{
     broadcastChannel = db.channel('guild-sync-' + guildKey);
-    broadcastChannel.on('broadcast', {event:'member_removed'}, ({payload}) => {
+    broadcastChannel.on('broadcast', {event:'member_joined'}, ({payload}) => {
+      const joinedNick = String((payload && payload.nick) || '').trim();
+      const joinedGuild = normalizeGuildName((payload && payload.guild) || PRIMARY_GUILD) || PRIMARY_GUILD;
+      const joinedAt = Number((payload && payload.joinedAt) || Date.now());
+      if(joinedNick){
+        st.removedMembers = st.removedMembers || {};
+        if(st.removedMembers[joinedNick]) delete st.removedMembers[joinedNick];
+        Object.keys(st.removedMembers).forEach(k => {
+          if(nickKeyNorm(k) === nickKeyNorm(joinedNick)) delete st.removedMembers[k];
+        });
+        st.members = st.members || [];
+        if(!st.members.some(m => nickKeyNorm(m) === nickKeyNorm(joinedNick))) st.members.push(joinedNick);
+        st.guildMembership = st.guildMembership || {};
+        st.guildMembership[joinedNick] = isOwnerUser(joinedNick) ? OWNER_GUILD : joinedGuild;
+        st.guildMembershipMeta = st.guildMembershipMeta || {};
+        st.guildMembershipMeta[joinedNick] = {guild:st.guildMembership[joinedNick], ts:joinedAt};
+        st.lastSeen = st.lastSeen || {};
+        st.lastSeen[joinedNick] = Math.max(Number(st.lastSeen[joinedNick] || 0), joinedAt);
+        try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
+      }
+      if(nick) render();
+    }).on('broadcast', {event:'member_removed'}, ({payload}) => {
       const removedNick = (payload && payload.nick) || '';
       const removedAt = Number((payload && payload.removedAt) || Date.now());
       if(removedNick){
@@ -2062,7 +2103,7 @@ async function enter(){
   const gChoice = document.getElementById('guildChoice');
   const rawChoice = (gChoice && gChoice.value) || selectedGuild || PRIMARY_GUILD;
   const nickEl = document.getElementById('nick');
-  nick = (nickEl && nickEl.value ? nickEl.value : '').trim();
+  const enteredNick = (nickEl && nickEl.value ? nickEl.value : '').trim();
   const roleSel = document.getElementById('loginRoleType');
   const roleType = roleSel ? roleSel.value : 'member';
   const pwEl = document.getElementById('loginPw');
@@ -2070,7 +2111,8 @@ async function enter(){
   const uPwEl = document.getElementById('userPw');
   const uPw = roleType === 'member' && uPwEl ? uPwEl.value : '';
 
-  if(!nick) return toast('닉네임을 입력하세요');
+  if(!enteredNick) return toast('닉네임을 입력하세요');
+  nick = enteredNick;
 
   entering = true;
   const btn = document.getElementById('enterBtn');
@@ -2114,7 +2156,7 @@ async function enter(){
     applyLoggedInUI();
     render();
 
-    await pushStateToServer();
+    await pushStateToServer(null, null, {nick:nick, guild:selectedGuild, joinedAt:Date.now()});
     if(db) await startRealtime();
     startHeartbeat();
 
@@ -2167,11 +2209,14 @@ async function authOwner(){
   toast('고유관리자 인증 완료 (소속: ' + OWNER_GUILD + ')');
 }
 
-async function pushStateToServer(deletedGuildName, removedMemberInfo){
+async function pushStateToServer(deletedGuildName, removedMemberInfo, joinedMemberInfo){
   if(!db) return;
   ensureBroadcastChannel();
   try{
     if(broadcastChannel){
+      if(joinedMemberInfo && joinedMemberInfo.nick){
+        try{await broadcastChannel.send({type:'broadcast', event:'member_joined', payload:joinedMemberInfo});}catch(_){}
+      }
       if(removedMemberInfo && removedMemberInfo.nick){
         try{await broadcastChannel.send({type:'broadcast', event:'member_removed', payload:removedMemberInfo});}catch(_){}
       }
@@ -3092,7 +3137,10 @@ function raidToggle(n){
 function render(){
   renderGuildOptions(selectedGuild === OWNER_GUILD ? PRIMARY_GUILD : selectedGuild);
   const appEl = document.getElementById('app');
-  if(!appEl || appEl.classList.contains('hide') || !nick) return;
+  if(!appEl || appEl.classList.contains('hide')) return;
+  const fallbackNick = String(nick || (document.getElementById('nick') && document.getElementById('nick').value) || '').trim();
+  if(fallbackNick && !nick) nick = fallbackNick;
+  if(!nick) return;
   if(syncCurrentUserRole(true)) return;
   const hasAdmin = canAdmin();
   const isOwner = role === 'owner';

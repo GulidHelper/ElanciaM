@@ -112,7 +112,7 @@
     </div>
     <h2>길드 입장 및 권한 로그인</h2>
     <p class="muted">소속 길드를 선택하고 닉네임을 입력하면 별도 추가 절차 없이 즉시 길드원으로 등록·입장됩니다. 고유관리자 또는 지정된 운영자는 아래에서 비밀번호를 입력해 바로 로그인하세요.</p>
-    <select id="guildChoice" onfocus="guildChoiceInteracting=true" onblur="setTimeout(()=>{guildChoiceInteracting=false;renderGuildOptions(selectedGuild);},250)" onchange="onGuildChoiceChange()"><option value="폭군">⚔️ 폭군</option></select>
+    <select id="guildChoice" onchange="onGuildChoiceChange()"><option value="폭군">⚔️ 폭군</option></select>
     <input id="nick" placeholder="게임 닉네임" maxlength="24">
     <select id="loginRoleType" onchange="toggleLoginPw()">
       <option value="member">👤 일반 길드원 입장 (로그인 시 자동 길드원 확정)</option>
@@ -469,8 +469,7 @@ let realtimeChannel = null;
 let heartbeatTimer = null;
 let loginPollTimer = null;
 let forcingLogout = false;
-let guildChoiceInteracting = false;
-let lastRenderedGuildSig = '';
+let lastGuildListKey = '';
 let _monoTs = 0;
 
 function nextMonoTs(){
@@ -599,7 +598,9 @@ function escAttr(s){
 
 function setConnectionStatus(msg){
   const el = document.getElementById('connection');
-  if(el) el.textContent = String(msg || '');
+  if(el && el.textContent !== String(msg || '')){
+    el.textContent = String(msg || '');
+  }
 }
 
 function toggleLoginPw(){
@@ -619,7 +620,6 @@ function toggleLoginPw(){
 }
 
 function onGuildChoiceChange(){
-  guildChoiceInteracting = false;
   const sel = document.getElementById('guildChoice');
   if(sel && sel.value){
     const norm = normalizeGuildName(sel.value);
@@ -656,22 +656,21 @@ function renderGuildOptions(preferred, force){
   const activeGuild = (normPref && normPref !== OWNER_GUILD && list.includes(normPref)) ? normPref : PRIMARY_GUILD;
   selectedGuild = activeGuild;
 
-  const sig = list.join('||') + '::' + activeGuild;
-  if(!force && guildChoiceInteracting && document.activeElement === sel){
-    setConnectionStatus('서버 연동 완료 · ' + activeGuild + ' 길드 (' + list.length + '개)');
-    return;
-  }
-  if(!force && sig === lastRenderedGuildSig && sel.options.length === list.length){
-    setConnectionStatus('서버 연동 완료 · ' + activeGuild + ' 길드 (' + list.length + '개)');
-    return;
+  const listKey = list.join('||');
+  const currentOptionValues = [...sel.options].map(o => o.value);
+  const optionsDiffer = currentOptionValues.length !== list.length || currentOptionValues.some((v, idx) => v !== list[idx]);
+
+  if(force || optionsDiffer || listKey !== lastGuildListKey){
+    sel.innerHTML = list.map(g => {
+      const prefix = g === PRIMARY_GUILD ? '⚔️ ' : '🏰 ';
+      return '<option value="' + esc(g) + '">' + prefix + esc(g) + '</option>';
+    }).join('');
+    lastGuildListKey = listKey;
   }
 
-  sel.innerHTML = list.map(g => {
-    const prefix = g === PRIMARY_GUILD ? '⚔️ ' : '🏰 ';
-    return '<option value="' + esc(g) + '">' + prefix + esc(g) + '</option>';
-  }).join('');
-  sel.value = activeGuild;
-  lastRenderedGuildSig = sig;
+  if(sel.value !== activeGuild && list.includes(activeGuild)){
+    sel.value = activeGuild;
+  }
   setConnectionStatus('서버 연동 완료 · ' + activeGuild + ' 길드 (' + list.length + '개)');
 }
 
@@ -942,7 +941,6 @@ function resetUiToLoginScreen(savedNick, savedGuild, message){
   nick = '';
   token = '';
   role = 'member';
-  guildChoiceInteracting = false;
   const lp = document.getElementById('loginPw');
   if(lp) lp.value = '';
   const roleSel = document.getElementById('loginRoleType');
@@ -1159,7 +1157,7 @@ function mergeGuildState(target, incoming){
 
   const mergedGuilds = [PRIMARY_GUILD];
   const seenGuildKeys = new Set([guildKeyNorm(PRIMARY_GUILD), guildKeyNorm(OWNER_GUILD)]);
-  [...(a.guilds || []), ...(b.guilds || [])].forEach(g => {
+  [...(b.guilds || []), ...(a.guilds || [])].forEach(g => {
     const norm = normalizeGuildName(g, mergedRemovedGuilds, mergedDismissedGuildKeys);
     const k = guildKeyNorm(norm);
     if(!norm || !k || seenGuildKeys.has(k)) return;
@@ -1414,12 +1412,13 @@ function startLoginPolling(){
   loginPollTimer = setInterval(async () => {
     const appEl = document.getElementById('app');
     if(appEl && !appEl.classList.contains('hide')) return;
-    renderGuildOptions(selectedGuild);
     if(db){
       ensureRealtimeStateSubscription();
       await pullAndMergeServerState();
+    }else{
+      renderGuildOptions(selectedGuild);
     }
-  }, 2500);
+  }, 4000);
 }
 
 function stopLoginPolling(){

@@ -379,6 +379,7 @@ const SUPABASE_URL = 'https://jcdrftljgifzvoezrqia.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_0WcX3Sum2DPl3TU-Lh0POg_3t-S2Bxg';
 const FIXED_OWNER_PW = '1276084246';
 const PRIMARY_GUILD = '폭군';
+const OWNER_GUILD = '관리자';
 const DEFAULT_GUILDS = [PRIMARY_GUILD];
 
 const DEFAULT_ELANCIA_BOSSES = [
@@ -480,10 +481,15 @@ function guildKeyNorm(name){
   return String(name || '').trim().toLowerCase();
 }
 
+function isOwnerUser(userName, stateObj){
+  const src = stateObj || st || {};
+  return Boolean(userName && src.owner && String(userName).trim() === String(src.owner).trim());
+}
+
 function isGuildDeleted(guildName, removedMap, dismissedGuildMap){
   const g = String(guildName || '').trim();
   const k = guildKeyNorm(g);
-  if(!g || k === guildKeyNorm(PRIMARY_GUILD)) return false;
+  if(!g || k === guildKeyNorm(PRIMARY_GUILD) || k === guildKeyNorm(OWNER_GUILD)) return false;
   const rMap = removedMap || (st && st.removedGuilds) || {};
   const dMap = dismissedGuildMap || (st && st.dismissedGuildKeys) || {};
   return Boolean(rMap[g] || rMap[k] || dMap[k]);
@@ -492,10 +498,18 @@ function isGuildDeleted(guildName, removedMap, dismissedGuildMap){
 function normalizeGuildName(g, removedMap, dismissedGuildMap){
   const s = String(g || '').trim();
   if(!s) return '';
+  if(guildKeyNorm(s) === guildKeyNorm(OWNER_GUILD)) return OWNER_GUILD;
   if(s === '미선택' || s === '폭군2') return PRIMARY_GUILD;
   if(guildKeyNorm(s) === guildKeyNorm(PRIMARY_GUILD)) return PRIMARY_GUILD;
   if(isGuildDeleted(s, removedMap, dismissedGuildMap)) return '';
   return s;
+}
+
+function getEffectiveGuildLabel(userName, fallbackGuild){
+  if(isOwnerUser(userName) || (role === 'owner' && userName === nick)) return OWNER_GUILD;
+  const gMap = st.guildMembership || {};
+  const raw = String(gMap[userName] || fallbackGuild || PRIMARY_GUILD).trim();
+  return normalizeGuildName(raw) || PRIMARY_GUILD;
 }
 
 function getNormalizedParticipantMeta(boss){
@@ -538,12 +552,13 @@ function saveSession(){
       sessionStorage.removeItem(SESSION_STORAGE_KEY);
       return;
     }
+    const effGuild = role === 'owner' ? OWNER_GUILD : (normalizeGuildName(selectedGuild) || PRIMARY_GUILD);
     const payload = JSON.stringify({
       nick:nick,
       token:token,
       role:role,
       guildKey:guildKey,
-      selectedGuild:normalizeGuildName(selectedGuild) || PRIMARY_GUILD,
+      selectedGuild:effGuild,
       ts:Date.now()
     });
     localStorage.setItem(SESSION_STORAGE_KEY, payload);
@@ -604,7 +619,8 @@ function toggleLoginPw(){
 function onGuildChoiceChange(){
   const sel = document.getElementById('guildChoice');
   if(sel && sel.value){
-    selectedGuild = normalizeGuildName(sel.value) || PRIMARY_GUILD;
+    const norm = normalizeGuildName(sel.value);
+    selectedGuild = (norm && norm !== OWNER_GUILD) ? norm : PRIMARY_GUILD;
     setConnectionStatus('연동 준비 완료 · ' + selectedGuild + ' 길드');
   }
 }
@@ -614,7 +630,7 @@ function getAvailableGuilds(stateObj){
   const removedMap = src.removedGuilds || {};
   const dismissedMap = src.dismissedGuildKeys || {};
   const list = [PRIMARY_GUILD];
-  const seenKeys = new Set([guildKeyNorm(PRIMARY_GUILD)]);
+  const seenKeys = new Set([guildKeyNorm(PRIMARY_GUILD), guildKeyNorm(OWNER_GUILD)]);
   if(Array.isArray(src.guilds)){
     src.guilds.forEach(g => {
       const norm = normalizeGuildName(g, removedMap, dismissedMap);
@@ -632,12 +648,13 @@ function renderGuildOptions(preferred){
   if(!sel) return;
   const list = getAvailableGuilds(st);
   const currentSel = sel.value;
-  const normPref = normalizeGuildName(preferred || currentSel || selectedGuild || PRIMARY_GUILD);
+  const rawPref = preferred || currentSel || selectedGuild || PRIMARY_GUILD;
+  const normPref = normalizeGuildName(rawPref);
   sel.innerHTML = list.map(g => {
     const prefix = g === PRIMARY_GUILD ? '⚔️ ' : '🏰 ';
     return '<option value="' + esc(g) + '">' + prefix + esc(g) + '</option>';
   }).join('');
-  if(normPref && list.includes(normPref)){
+  if(normPref && normPref !== OWNER_GUILD && list.includes(normPref)){
     sel.value = normPref;
     selectedGuild = normPref;
   }else{
@@ -649,10 +666,13 @@ function renderGuildOptions(preferred){
 
 function isMemberInGuild(memberName, targetGuild){
   if(!memberName) return false;
-  if(st.owner && memberName === st.owner) return true;
-  if((st.removedMembers || {})[memberName]) return false;
   const gName = normalizeGuildName(targetGuild || selectedGuild || PRIMARY_GUILD);
   if(!gName) return false;
+  if(isOwnerUser(memberName)){
+    return guildKeyNorm(gName) === guildKeyNorm(OWNER_GUILD);
+  }
+  if(guildKeyNorm(gName) === guildKeyNorm(OWNER_GUILD)) return false;
+  if((st.removedMembers || {})[memberName]) return false;
   const map = st.guildMembership || {};
   const rawG = String(map[memberName] || '').trim();
   if(!rawG) return gName === PRIMARY_GUILD;
@@ -684,6 +704,7 @@ async function submitGuildRequest(){
 
   if(!gName) return toast('등록할 길드명을 입력하세요');
   if(!applicant) return toast('신청자 닉네임을 입력하세요');
+  if(guildKeyNorm(gName) === guildKeyNorm(OWNER_GUILD)) return toast("'관리자'는 고유관리자 전용 소속입니다.");
 
   submittingGuildReq = true;
   const btn = document.getElementById('submitGuildReqBtn');
@@ -760,6 +781,7 @@ async function approveGuildRequest(reqId){
   st.removedGuilds = st.removedGuilds || {};
   st.dismissedGuildKeys = st.dismissedGuildKeys || {};
   st.dismissedRequestIds = st.dismissedRequestIds || {};
+  st.guildMembership = st.guildMembership || {};
 
   const target = st.guildRequests.find(r => String(r.id) === String(reqId));
   if(!target) return toast('요청 내역을 찾을 수 없습니다');
@@ -768,7 +790,7 @@ async function approveGuildRequest(reqId){
   const now = nextMonoTs();
 
   st.dismissedRequestIds[String(reqId)] = now;
-  if(gName){
+  if(gName && gKey !== guildKeyNorm(OWNER_GUILD)){
     if(st.removedGuilds[gName]) delete st.removedGuilds[gName];
     if(st.removedGuilds[gKey]) delete st.removedGuilds[gKey];
     if(st.dismissedGuildKeys[gKey]) delete st.dismissedGuildKeys[gKey];
@@ -779,13 +801,22 @@ async function approveGuildRequest(reqId){
   }
   st.guildRequests = st.guildRequests.filter(r => String(r.id) !== String(reqId) && guildKeyNorm(r.guildName) !== gKey);
 
+  // 고유관리자는 항상 '관리자' 소속 유지
+  if(st.owner){
+    st.guildMembership[st.owner] = OWNER_GUILD;
+  }
+  if(nick && role === 'owner'){
+    st.guildMembership[nick] = OWNER_GUILD;
+    selectedGuild = OWNER_GUILD;
+  }
+
   try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
   if(db){
     await pushStateToServer();
   }
-  renderGuildOptions(gName || selectedGuild);
+  renderGuildOptions(selectedGuild === OWNER_GUILD ? PRIMARY_GUILD : selectedGuild);
   render();
-  toast("'" + gName + "' 길드가 등록되었습니다.");
+  toast("'" + gName + "' 길드가 등록되었습니다. (고유관리자 소속: " + OWNER_GUILD + ")");
 }
 
 async function rejectGuildRequest(reqId){
@@ -815,13 +846,13 @@ async function rejectGuildRequest(reqId){
 
 async function purgeGuildMembers(guildName, ts){
   const targetGuild = String(guildName || '').trim();
-  if(!targetGuild || guildKeyNorm(targetGuild) === guildKeyNorm(PRIMARY_GUILD)) return 0;
+  if(!targetGuild || guildKeyNorm(targetGuild) === guildKeyNorm(PRIMARY_GUILD) || guildKeyNorm(targetGuild) === guildKeyNorm(OWNER_GUILD)) return 0;
   const now = ts || (Date.now() + 1);
   const gMap = st.guildMembership || {};
   const targetMembers = [...new Set([
     ...(st.members || []).filter(m => guildKeyNorm(gMap[m]) === guildKeyNorm(targetGuild)),
     ...Object.keys(gMap).filter(m => guildKeyNorm(gMap[m]) === guildKeyNorm(targetGuild))
-  ])].filter(m => m && m !== st.owner);
+  ])].filter(m => m && !isOwnerUser(m));
 
   for(const m of targetMembers){
     await deleteMemberRecord(m, now);
@@ -832,7 +863,7 @@ async function purgeGuildMembers(guildName, ts){
 async function deleteCustomGuild(guildName){
   if(role !== 'owner') return toast('고유관리자만 길드를 삭제할 수 있습니다');
   const gName = String(guildName || '').trim();
-  if(!gName || guildKeyNorm(gName) === guildKeyNorm(PRIMARY_GUILD)) return toast('기본 폭군 길드는 삭제할 수 없습니다');
+  if(!gName || guildKeyNorm(gName) === guildKeyNorm(PRIMARY_GUILD) || guildKeyNorm(gName) === guildKeyNorm(OWNER_GUILD)) return toast('기본 폭군 길드는 삭제할 수 없습니다');
   if(db) await pullAndMergeServerState();
   if(!nick) return;
 
@@ -840,7 +871,7 @@ async function deleteCustomGuild(guildName){
   const affectedMembers = [...new Set([
     ...(st.members || []).filter(m => guildKeyNorm(gMap[m]) === guildKeyNorm(gName)),
     ...Object.keys(gMap).filter(m => guildKeyNorm(gMap[m]) === guildKeyNorm(gName))
-  ])].filter(m => m && m !== st.owner);
+  ])].filter(m => m && !isOwnerUser(m));
 
   if(!confirm("'" + gName + "' 길드를 삭제할까요?\n\n• 소속 길드원 " + affectedMembers.length + "명이 자동으로 삭제됩니다.")) return;
 
@@ -862,13 +893,18 @@ async function deleteCustomGuild(guildName){
 
   const removedMemberCount = await purgeGuildMembers(gName, now);
   const curUserGuild = String((st.guildMembership || {})[nick] || selectedGuild || PRIMARY_GUILD).trim();
-  const isCurrentUserInDeletedGuild = (guildKeyNorm(selectedGuild) === gKey) || (guildKeyNorm(curUserGuild) === gKey && nick !== st.owner);
+  const isCurrentUserInDeletedGuild = (role !== 'owner') && ((guildKeyNorm(selectedGuild) === gKey) || (guildKeyNorm(curUserGuild) === gKey));
 
-  if(guildKeyNorm(selectedGuild) === gKey){
+  if(role === 'owner'){
+    selectedGuild = OWNER_GUILD;
+    st.guildMembership = st.guildMembership || {};
+    st.guildMembership[nick] = OWNER_GUILD;
+  }else if(guildKeyNorm(selectedGuild) === gKey){
     selectedGuild = PRIMARY_GUILD;
   }
+
   try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
-  renderGuildOptions(selectedGuild);
+  renderGuildOptions(PRIMARY_GUILD);
 
   if(isCurrentUserInDeletedGuild){
     const savedNick = nick;
@@ -885,7 +921,7 @@ async function deleteCustomGuild(guildName){
 }
 
 function isUserActiveOperator(userName){
-  if(!userName || userName === st.owner) return false;
+  if(!userName || isOwnerUser(userName)) return false;
   const inAdmins = (st.admins || []).includes(userName);
   const revAt = Number((st.revokedOperators || {})[userName] || 0);
   const grAt = Number((st.operatorGrantedAt || {})[userName] || 0);
@@ -947,6 +983,10 @@ function syncCurrentUserRole(notifyOnDemote){
     if(st.owner && st.owner !== nick){
       role = 'member';
       token = '';
+    }else{
+      selectedGuild = OWNER_GUILD;
+      st.guildMembership = st.guildMembership || {};
+      st.guildMembership[nick] = OWNER_GUILD;
     }
   }else if(role === 'operator'){
     if(!isUserActiveOperator(nick)){
@@ -979,9 +1019,10 @@ function saveLocal(){
 
 function ensureMemberRegistered(name, guildName){
   if(!name) return;
-  const rawG = String(guildName || selectedGuild || PRIMARY_GUILD).trim();
-  if(rawG && guildKeyNorm(rawG) !== guildKeyNorm(PRIMARY_GUILD) && isGuildDeleted(rawG)) return;
-  const gNorm = normalizeGuildName(rawG) || PRIMARY_GUILD;
+  const isOwnerNow = (role === 'owner' && name === nick) || isOwnerUser(name);
+  const rawG = isOwnerNow ? OWNER_GUILD : String(guildName || selectedGuild || PRIMARY_GUILD).trim();
+  if(!isOwnerNow && rawG && guildKeyNorm(rawG) !== guildKeyNorm(PRIMARY_GUILD) && isGuildDeleted(rawG)) return;
+  const gNorm = isOwnerNow ? OWNER_GUILD : (normalizeGuildName(rawG) || PRIMARY_GUILD);
 
   st.members = st.members || [];
   st.removedMembers = st.removedMembers || {};
@@ -1084,17 +1125,18 @@ function mergeBossItem(localBoss, remoteBoss){
 function mergeGuildState(target, incoming){
   const a = Object.assign(blankState(), target || {});
   const b = Object.assign(blankState(), incoming || {});
+  const resolvedOwner = b.owner || a.owner || null;
 
   const mergedRemovedGuilds = Object.assign({}, a.removedGuilds || {});
   Object.keys(b.removedGuilds || {}).forEach(g => {
-    if(g && guildKeyNorm(g) !== guildKeyNorm(PRIMARY_GUILD)){
+    if(g && guildKeyNorm(g) !== guildKeyNorm(PRIMARY_GUILD) && guildKeyNorm(g) !== guildKeyNorm(OWNER_GUILD)){
       mergedRemovedGuilds[g] = Math.max(mergedRemovedGuilds[g] || 0, b.removedGuilds[g] || 0);
     }
   });
 
   const mergedDismissedGuildKeys = Object.assign({}, a.dismissedGuildKeys || {});
   Object.keys(b.dismissedGuildKeys || {}).forEach(k => {
-    if(k && k !== guildKeyNorm(PRIMARY_GUILD)){
+    if(k && k !== guildKeyNorm(PRIMARY_GUILD) && k !== guildKeyNorm(OWNER_GUILD)){
       mergedDismissedGuildKeys[k] = Math.max(mergedDismissedGuildKeys[k] || 0, b.dismissedGuildKeys[k] || 0);
     }
   });
@@ -1105,7 +1147,7 @@ function mergeGuildState(target, incoming){
   });
 
   const mergedGuilds = [PRIMARY_GUILD];
-  const seenGuildKeys = new Set([guildKeyNorm(PRIMARY_GUILD)]);
+  const seenGuildKeys = new Set([guildKeyNorm(PRIMARY_GUILD), guildKeyNorm(OWNER_GUILD)]);
   [...(a.guilds || []), ...(b.guilds || [])].forEach(g => {
     const norm = normalizeGuildName(g, mergedRemovedGuilds, mergedDismissedGuildKeys);
     const k = guildKeyNorm(norm);
@@ -1153,22 +1195,29 @@ function mergeGuildState(target, incoming){
   const mergedGuildsMap = {};
   Object.assign(mergedGuildsMap, a.guildMembership || {}, b.guildMembership || {});
   Object.keys(mergedGuildsMap).forEach(m => {
+    if(resolvedOwner && m === resolvedOwner){
+      mergedGuildsMap[m] = OWNER_GUILD;
+      return;
+    }
     const raw = String(mergedGuildsMap[m] || '').trim();
     if(raw && guildKeyNorm(raw) !== guildKeyNorm(PRIMARY_GUILD) && isGuildDeleted(raw, mergedRemovedGuilds, mergedDismissedGuildKeys)){
       delete mergedGuildsMap[m];
       return;
     }
     const norm = normalizeGuildName(raw, mergedRemovedGuilds, mergedDismissedGuildKeys);
-    if(!norm){
-      delete mergedGuildsMap[m];
+    if(!norm || guildKeyNorm(norm) === guildKeyNorm(OWNER_GUILD)){
+      mergedGuildsMap[m] = PRIMARY_GUILD;
     }else{
       mergedGuildsMap[m] = norm;
     }
   });
+  if(resolvedOwner){
+    mergedGuildsMap[resolvedOwner] = OWNER_GUILD;
+  }
 
-  const rawMembers = [...new Set([...(a.members || []), ...(b.members || [])])].filter(Boolean);
+  const rawMembers = [...new Set([...(a.members || []), ...(b.members || []), ...(resolvedOwner ? [resolvedOwner] : [])])].filter(Boolean);
   const mergedMembers = rawMembers.filter(m => {
-    if(m === a.owner || m === b.owner) return true;
+    if(m === resolvedOwner) return true;
     const rawG = String(mergedGuildsMap[m] || '').trim();
     if(rawG && guildKeyNorm(rawG) !== guildKeyNorm(PRIMARY_GUILD) && isGuildDeleted(rawG, mergedRemovedGuilds, mergedDismissedGuildKeys)) return false;
     const delAt = mergedRemoved[m] || 0;
@@ -1191,7 +1240,7 @@ function mergeGuildState(target, incoming){
   });
 
   const mergedAdmins = [...new Set([...(a.admins || []), ...(b.admins || [])])].filter(m => {
-    if(m === a.owner || m === b.owner) return true;
+    if(m === resolvedOwner) return true;
     if(!mergedMembers.includes(m)) return false;
     const revAt = mergedRevoked[m] || 0;
     const grAt = mergedGranted[m] || 0;
@@ -1202,7 +1251,7 @@ function mergeGuildState(target, incoming){
   Object.keys(mergedRevoked).forEach(m => {
     const revAt = mergedRevoked[m] || 0;
     const grAt = mergedGranted[m] || 0;
-    if(revAt >= grAt && m !== a.owner && m !== b.owner){
+    if(revAt >= grAt && m !== resolvedOwner){
       delete mergedAdminPws[m];
     }
   });
@@ -1225,13 +1274,12 @@ function mergeGuildState(target, incoming){
     return [...map.values()].sort((x, y) => (y.id || 0) - (x.id || 0));
   };
 
-  // 승인/거절/삭제된 요청 ID와 길드 키는 절대 부활하지 않도록 엄격히 제외
   const mergedGuildRequests = mergeById(a.guildRequests, b.guildRequests)
     .filter(r => {
       if(!r || r.status !== 'pending') return false;
       const idKey = String(r.id);
       const gKey = guildKeyNorm(r.guildName);
-      if(!gKey) return false;
+      if(!gKey || gKey === guildKeyNorm(OWNER_GUILD)) return false;
       const reqTs = Number(r.time || r.id || 0);
       const dismissedReqTs = Number(mergedDismissedReqIds[idKey] || 0);
       if(dismissedReqTs > 0 && reqTs <= dismissedReqTs) return false;
@@ -1301,7 +1349,7 @@ function mergeGuildState(target, incoming){
     admins: mergedAdmins,
     adminPws: mergedAdminPws,
     memberPws: mergedMemberPws,
-    owner: b.owner || a.owner || null,
+    owner: resolvedOwner,
     ownerPw: FIXED_OWNER_PW
   };
 }
@@ -1390,20 +1438,21 @@ function initSupabase(){
 
 function applyLoggedInUI(){
   stopLoginPolling();
-  selectedGuild = normalizeGuildName(selectedGuild) || PRIMARY_GUILD;
-  renderGuildOptions(selectedGuild);
+  const displayGuild = role === 'owner' ? OWNER_GUILD : (normalizeGuildName(selectedGuild) || PRIMARY_GUILD);
+  selectedGuild = displayGuild;
+  renderGuildOptions(displayGuild === OWNER_GUILD ? PRIMARY_GUILD : displayGuild);
   const nickInp = document.getElementById('nick');
   if(nickInp) nickInp.value = nick;
   const gTitle = document.getElementById('guildTitle');
   if(gTitle) gTitle.textContent = '실시간 길드 시스템';
   const gAff = document.getElementById('guildAffiliation');
-  if(gAff) gAff.textContent = '소속 : ' + selectedGuild;
+  if(gAff) gAff.textContent = '소속 : ' + displayGuild;
   const loginEl = document.getElementById('login');
   const appEl = document.getElementById('app');
   if(loginEl) loginEl.classList.add('hide');
   if(appEl) appEl.classList.remove('hide');
   const myNickEl = document.getElementById('myNick');
-  if(myNickEl) myNickEl.textContent = nick + ' · ' + selectedGuild;
+  if(myNickEl) myNickEl.textContent = nick + ' · ' + displayGuild;
 }
 
 async function restoreSessionIfExists(){
@@ -1413,9 +1462,9 @@ async function restoreSessionIfExists(){
     const saved = JSON.parse(raw);
     if(!saved || !saved.nick) return;
     nick = String(saved.nick).trim();
-    selectedGuild = normalizeGuildName(saved.selectedGuild) || PRIMARY_GUILD;
-    guildKey = saved.guildKey || '공통';
     role = saved.role || 'member';
+    selectedGuild = role === 'owner' ? OWNER_GUILD : (normalizeGuildName(saved.selectedGuild) || PRIMARY_GUILD);
+    guildKey = saved.guildKey || '공통';
     token = saved.token || '';
     if(!nick) return;
 
@@ -1430,7 +1479,7 @@ async function restoreSessionIfExists(){
     if(!nick) return;
     if(getBannedIpInfo(myClientIp)){
       clearSession();
-      resetUiToLoginScreen(nick, selectedGuild, '차단(벤)된 IP입니다.');
+      resetUiToLoginScreen(nick, PRIMARY_GUILD, '차단(벤)된 IP입니다.');
       return;
     }
     if(role !== 'owner' && isGuildDeleted(selectedGuild)){
@@ -1441,8 +1490,11 @@ async function restoreSessionIfExists(){
       return;
     }
     if(role === 'owner'){
-      if(st.owner && st.owner !== nick){ role = 'member'; token = ''; }
-      else if(!token) token = 'local-owner';
+      if(st.owner && st.owner !== nick){ role = 'member'; token = ''; selectedGuild = PRIMARY_GUILD; }
+      else{
+        if(!token) token = 'local-owner';
+        selectedGuild = OWNER_GUILD;
+      }
     }else if(role === 'operator'){
       if(!isUserActiveOperator(nick)){
         forceOneTimeLogoutOnOpRevoked();
@@ -1573,22 +1625,29 @@ async function startRealtime(){
         const metas = pState[u] || [];
         const realNick = (metas[0] && metas[0].nick) || u;
         const metaGuildRaw = metas[0] && metas[0].guild ? String(metas[0].guild).trim() : '';
-        if(metaGuildRaw && guildKeyNorm(metaGuildRaw) !== guildKeyNorm(PRIMARY_GUILD) && isGuildDeleted(metaGuildRaw)){
+        if(!isOwnerUser(realNick) && metaGuildRaw && guildKeyNorm(metaGuildRaw) !== guildKeyNorm(PRIMARY_GUILD) && isGuildDeleted(metaGuildRaw)){
           return;
         }
         if(realNick){
           st.lastSeen[realNick] = Date.now();
           if(!st.members.includes(realNick)) st.members.push(realNick);
-          const gNorm = normalizeGuildName(metaGuildRaw);
-          if(gNorm){
-            st.guildMembership = st.guildMembership || {};
-            st.guildMembership[realNick] = gNorm;
+          st.guildMembership = st.guildMembership || {};
+          if(isOwnerUser(realNick)){
+            st.guildMembership[realNick] = OWNER_GUILD;
+          }else{
+            const gNorm = normalizeGuildName(metaGuildRaw);
+            if(gNorm && guildKeyNorm(gNorm) !== guildKeyNorm(OWNER_GUILD)){
+              st.guildMembership[realNick] = gNorm;
+            }
           }
         }
       });
       if(nick){
         st.lastSeen[nick] = Date.now();
         if(!st.members.includes(nick)) st.members.push(nick);
+        if(role === 'owner'){
+          st.guildMembership[nick] = OWNER_GUILD;
+        }
       }
       saveLocal();
     };
@@ -1599,7 +1658,8 @@ async function startRealtime(){
     });
     presenceChannel.subscribe(async status => {
       if(status === 'SUBSCRIBED' && nick){
-        try{await presenceChannel.track({nick:nick, guild:selectedGuild, at:Date.now()}); syncPresenceToState();}catch(_){}
+        const pGuild = role === 'owner' ? OWNER_GUILD : selectedGuild;
+        try{await presenceChannel.track({nick:nick, guild:pGuild, at:Date.now()}); syncPresenceToState();}catch(_){}
       }
     });
   }catch(_){
@@ -1624,6 +1684,8 @@ async function verifyRoleOnLogin(roleType, pw, uPw){
     st.ownerPw = FIXED_OWNER_PW;
     st.admins = st.admins || [];
     if(!st.admins.includes(nick)) st.admins.push(nick);
+    st.guildMembership = st.guildMembership || {};
+    st.guildMembership[nick] = OWNER_GUILD;
     return true;
   }
 
@@ -1707,7 +1769,7 @@ async function enter(){
       return toast('삭제된 길드에는 입장할 수 없습니다. 폭군 길드를 선택해 주세요.');
     }
 
-    selectedGuild = normChoice || PRIMARY_GUILD;
+    selectedGuild = role === 'owner' ? OWNER_GUILD : (normChoice || PRIMARY_GUILD);
     guildKey = '공통';
 
     ensureMemberRegistered(nick, selectedGuild);
@@ -1721,7 +1783,7 @@ async function enter(){
     if(db) await startRealtime();
     startHeartbeat();
 
-    if(role === 'owner') toast('고유관리자로 로그인되었습니다');
+    if(role === 'owner') toast('고유관리자로 로그인되었습니다 (소속: ' + OWNER_GUILD + ')');
     else if(role === 'operator') toast('운영자로 로그인되었습니다');
     else if(uPw) toast(nick + ' 님의 새 비밀번호가 설정되고 ' + selectedGuild + ' 길드에 입장했습니다');
     else toast(nick + ' 님이 ' + selectedGuild + ' 길드원으로 등록·입장했습니다');
@@ -1755,14 +1817,17 @@ async function authOwner(){
   if(pw !== FIXED_OWNER_PW) return toast('고유관리자 비밀번호가 일치하지 않습니다');
   role = 'owner';
   token = 'local-owner';
+  selectedGuild = OWNER_GUILD;
   st.owner = nick;
   st.ownerPw = FIXED_OWNER_PW;
   st.admins = st.admins || [];
   if(!st.admins.includes(nick)) st.admins.push(nick);
+  st.guildMembership = st.guildMembership || {};
+  st.guildMembership[nick] = OWNER_GUILD;
   await writeState();
   saveSession();
   render();
-  toast('고유관리자 인증 완료');
+  toast('고유관리자 인증 완료 (소속: ' + OWNER_GUILD + ')');
 }
 
 async function pushStateToServer(){
@@ -2028,7 +2093,7 @@ async function postBoard(){
   const b = (bbEl && bbEl.value ? bbEl.value : '').trim();
   if(!t || !b) return toast('게시글 제목과 내용을 입력하세요');
   st.boards = st.boards || [];
-  st.boards.unshift({id:Date.now(), title:t, body:b, author:nick, guild:selectedGuild, time:Date.now()});
+  st.boards.unshift({id:Date.now(), title:t, body:b, author:nick, guild:getEffectiveGuildLabel(nick, selectedGuild), time:Date.now()});
   btEl.value = '';
   bbEl.value = '';
   await writeState();
@@ -2053,7 +2118,7 @@ async function postRequest(){
   const b = (rbEl && rbEl.value ? rbEl.value : '').trim();
   if(!t || !b) return toast('요청 제목과 내용을 입력하세요');
   st.requests = st.requests || [];
-  st.requests.unshift({id:Date.now(), category:cat, title:t, body:b, author:nick, guild:selectedGuild, done:false, time:Date.now()});
+  st.requests.unshift({id:Date.now(), category:cat, title:t, body:b, author:nick, guild:getEffectiveGuildLabel(nick, selectedGuild), done:false, time:Date.now()});
   rtEl.value = '';
   rbEl.value = '';
   await writeState();
@@ -2085,7 +2150,7 @@ async function sendChat(){
   if(!msg) return toast('메시지를 입력하세요');
   const titleBadge = role === 'owner' ? '고유관리자' : (role === 'operator' ? '운영자' : '');
   st.chats = st.chats || [];
-  st.chats.unshift({id:Date.now(), text:msg, author:nick, guild:selectedGuild, titleBadge:titleBadge, time:Date.now()});
+  st.chats.unshift({id:Date.now(), text:msg, author:nick, guild:getEffectiveGuildLabel(nick, selectedGuild), titleBadge:titleBadge, time:Date.now()});
   st.chats = st.chats.slice(0, 120);
   inp.value = '';
   await writeState();
@@ -2109,7 +2174,7 @@ function askNotify(){
 
 async function resetUserPassword(n){
   if(!(await verifyAdminAction())) return toast('관리자 권한이 필요합니다');
-  if(n === st.owner) return toast('고유관리자 비밀번호는 초기화할 수 없습니다');
+  if(isOwnerUser(n)) return toast('고유관리자 비밀번호는 초기화할 수 없습니다');
   if(!confirm(n + ' 님의 비밀번호를 초기화할까요? 다시 로그인할 때 새 비밀번호를 설정할 수 있습니다.')) return;
   const now = Date.now() + 1;
   st.passwordResetAt = st.passwordResetAt || {};
@@ -2152,7 +2217,7 @@ async function deleteMemberRecord(n, ts){
 
 async function banUser(n){
   if(!(await verifyAdminAction())) return toast('고유관리자 또는 운영자 권한이 필요합니다');
-  if(!n || n === st.owner) return toast('고유관리자는 차단(벤)할 수 없습니다');
+  if(!n || isOwnerUser(n)) return toast('고유관리자는 차단(벤)할 수 없습니다');
   const targetIp = normalizeIp((st.memberIps || {})[n] || '');
   if(!targetIp) return toast(n + ' 님의 접속 IP 기록이 없습니다.');
   const reason = (prompt(n + ' 님의 IP (' + targetIp + ') 를 벤하고 닉네임을 삭제할까요? 사유 (선택):', '') || '').trim();
@@ -2189,7 +2254,7 @@ async function banIpByInput(){
   st.bannedIps[targetIp] = {active:true, reason:reason || '악성 행위 IP 차단', targetNick:'', by:nick, bannedAt:now};
   const matched = Object.entries(st.memberIps || {}).filter(([, mIp]) => normalizeIp(mIp) === targetIp).map(([mNick]) => mNick);
   for(const mNick of matched){
-    if(mNick !== st.owner) await deleteMemberRecord(mNick, now);
+    if(!isOwnerUser(mNick)) await deleteMemberRecord(mNick, now);
   }
   await writeState();
   inp.value = '';
@@ -2199,7 +2264,7 @@ async function banIpByInput(){
 
 async function removeMember(n){
   if(!(await verifyAdminAction())) return toast('고유관리자 또는 운영자 권한이 필요합니다');
-  if(n === st.owner) return toast('고유관리자는 삭제할 수 없습니다');
+  if(isOwnerUser(n)) return toast('고유관리자는 삭제할 수 없습니다');
   if(confirm(n + ' 님의 정보를 삭제할까요?')){
     await deleteMemberRecord(n, Date.now());
     await writeState();
@@ -2239,14 +2304,14 @@ function renderMemberRowHTML(n, activeGuild, onlineMembers, isOwner, hasAdmin){
   const isOnline = onlineMembers.includes(n);
   const setPw = (st.adminPws || {})[n] || (st.memberPws || {})[n] || '';
   const mIp = normalizeIp((st.memberIps || {})[n] || '');
-  const mGuild = normalizeGuildName((st.guildMembership || {})[n]) || PRIMARY_GUILD;
+  const mGuild = getEffectiveGuildLabel(n, activeGuild);
   const guildTag = '<small class="pill">' + esc(mGuild) + '</small>';
   const ipTag = isOwner ? '<small class="pill">' + (mIp ? '🌐 ' + esc(mIp) : 'IP 미확인') + '</small>' : '';
-  const roleTag = n === st.owner ? '<small class="pill">👑 고유관리자</small>' : (isUserActiveOperator(n) ? '<small class="pill">🛡 운영자</small>' : '');
-  const pwBadge = isOwner && n !== st.owner ? '<small class="pill">' + (setPw ? '🔑 PW: ' + esc(setPw) : '비밀번호 미설정') + '</small>' : '';
-  const resetBtn = hasAdmin && n !== st.owner && setPw ? '<button type="button" class="secondary" onclick="resetUserPassword(\'' + escAttr(n) + '\')">비번 초기화</button>' : '';
-  const delBtn = hasAdmin && n !== st.owner ? '<button type="button" class="red" onclick="removeMember(\'' + escAttr(n) + '\')">삭제</button>' : '';
-  const banBtn = hasAdmin && n !== st.owner ? '<button type="button" class="red" onclick="banUser(\'' + escAttr(n) + '\')">벤</button>' : '';
+  const roleTag = isOwnerUser(n) ? '<small class="pill">👑 고유관리자</small>' : (isUserActiveOperator(n) ? '<small class="pill">🛡 운영자</small>' : '');
+  const pwBadge = isOwner && !isOwnerUser(n) ? '<small class="pill">' + (setPw ? '🔑 PW: ' + esc(setPw) : '비밀번호 미설정') + '</small>' : '';
+  const resetBtn = hasAdmin && !isOwnerUser(n) && setPw ? '<button type="button" class="secondary" onclick="resetUserPassword(\'' + escAttr(n) + '\')">비번 초기화</button>' : '';
+  const delBtn = hasAdmin && !isOwnerUser(n) ? '<button type="button" class="red" onclick="removeMember(\'' + escAttr(n) + '\')">삭제</button>' : '';
+  const banBtn = hasAdmin && !isOwnerUser(n) ? '<button type="button" class="red" onclick="banUser(\'' + escAttr(n) + '\')">벤</button>' : '';
   const actions = (resetBtn || delBtn || banBtn) ? '<span class="member-actions">' + resetBtn + delBtn + banBtn + '</span>' : '';
   return '<div class="item member-item"><div class="member-left"><span class="member-nick">' + (isOnline ? '🟢' : '⚪') + ' ' + esc(n) + '</span><span class="member-meta">' + guildTag + ipTag + roleTag + pwBadge + '</span></div>' + actions + '</div>';
 }
@@ -2386,7 +2451,7 @@ async function runQuickLoot(){
     allocations: itemResults[0].allocations,
     participants: participants,
     by: nick,
-    guild: selectedGuild,
+    guild: getEffectiveGuildLabel(nick, selectedGuild),
     time: now
   });
   st.quickLootHistory = st.quickLootHistory.slice(0, 150);
@@ -2657,7 +2722,7 @@ function raidToggle(n){
 }
 
 function render(){
-  renderGuildOptions(selectedGuild);
+  renderGuildOptions(selectedGuild === OWNER_GUILD ? PRIMARY_GUILD : selectedGuild);
   const appEl = document.getElementById('app');
   if(!appEl || appEl.classList.contains('hide') || !nick) return;
   if(syncCurrentUserRole(true)) return;
@@ -2665,13 +2730,15 @@ function render(){
   const isOwner = role === 'owner';
   if(!nick) return;
 
-  const activeGuild = normalizeGuildName(selectedGuild) || PRIMARY_GUILD;
+  const activeGuild = isOwner ? OWNER_GUILD : (normalizeGuildName(selectedGuild) || PRIMARY_GUILD);
   const scopedMembers = getScopedMembers(activeGuild);
 
   const gTitleEl = document.getElementById('guildTitle');
   if(gTitleEl) gTitleEl.textContent = '실시간 길드 시스템';
   const gAffEl = document.getElementById('guildAffiliation');
   if(gAffEl) gAffEl.textContent = '소속 : ' + activeGuild;
+  const myNickEl = document.getElementById('myNick');
+  if(myNickEl) myNickEl.textContent = nick + ' · ' + activeGuild;
   const roleEl = document.getElementById('role');
   if(roleEl) roleEl.textContent = roleLabel();
   const dateEl = document.getElementById('date');
@@ -2687,8 +2754,8 @@ function render(){
   const onlineListEl = document.getElementById('onlineList');
   if(onlineListEl){
     onlineListEl.innerHTML = onlineMembers.map(n => {
-      const g = esc(normalizeGuildName((st.guildMembership || {})[n]) || PRIMARY_GUILD);
-      const badge = n === st.owner ? ' 👑' : (isUserActiveOperator(n) ? ' 🛡' : '');
+      const g = esc(getEffectiveGuildLabel(n, PRIMARY_GUILD));
+      const badge = isOwnerUser(n) ? ' 👑' : (isUserActiveOperator(n) ? ' 🛡' : '');
       return '<span class="online-chip">● <b>' + esc(n) + '</b>' + badge + ' <small>(' + g + ')</small></span>';
     }).join('') || '<span class="muted">접속자 없음</span>';
   }
@@ -2734,10 +2801,10 @@ function render(){
   if(noticesEl) noticesEl.innerHTML = sortedNotices.map(n => '<div class="item"><b>' + (n.important ? '📌 ' : '') + esc(n.title) + '</b><p>' + esc(n.body) + '</p><small class="muted">' + esc(n.authorRole || '관리자') + ' ' + esc(n.author) + ' · ' + formatFullDateTime(n.time) + '</small>' + (hasAdmin ? '<br><button type="button" class="red" onclick="delNotice(' + n.id + ')">삭제</button>' : '') + '</div>').join('') || '<p class="muted">등록된 관리자 공지가 없습니다</p>';
 
   const boardsEl = document.getElementById('boards');
-  if(boardsEl) boardsEl.innerHTML = (st.boards || []).map(b => '<div class="item"><b>' + esc(b.title) + '</b> <span class="pill">' + esc(normalizeGuildName(b.guild) || PRIMARY_GUILD) + '</span><p style="white-space:pre-wrap">' + esc(b.body) + '</p><small class="muted">작성자: ' + esc(b.author) + ' · ' + formatFullDateTime(b.time) + '</small>' + ((hasAdmin || b.author === nick) ? '<br><button type="button" class="red" onclick="delBoard(' + b.id + ',\'' + escAttr(b.author) + '\')">삭제</button>' : '') + '</div>').join('') || '<p class="muted">아직 작성된 게시글이 없습니다.</p>';
+  if(boardsEl) boardsEl.innerHTML = (st.boards || []).map(b => '<div class="item"><b>' + esc(b.title) + '</b> <span class="pill">' + esc(getEffectiveGuildLabel(b.author, b.guild)) + '</span><p style="white-space:pre-wrap">' + esc(b.body) + '</p><small class="muted">작성자: ' + esc(b.author) + ' · ' + formatFullDateTime(b.time) + '</small>' + ((hasAdmin || b.author === nick) ? '<br><button type="button" class="red" onclick="delBoard(' + b.id + ',\'' + escAttr(b.author) + '\')">삭제</button>' : '') + '</div>').join('') || '<p class="muted">아직 작성된 게시글이 없습니다.</p>';
 
   const requestsEl = document.getElementById('requests');
-  if(requestsEl) requestsEl.innerHTML = (st.requests || []).map(r => '<div class="item"><b>' + esc(r.title) + '</b> <span class="badge-req">' + esc(r.category || '요청') + '</span> <span class="' + (r.done ? 'badge-done' : 'pill') + '">' + (r.done ? '✅ 반영 완료' : '⏳ 검토 중') + '</span><p style="white-space:pre-wrap">' + esc(r.body) + '</p><small class="muted">요청자: ' + esc(r.author) + ' (' + esc(normalizeGuildName(r.guild) || PRIMARY_GUILD) + ') · ' + formatFullDateTime(r.time) + '</small><div style="margin-top:6px">' + (hasAdmin ? '<button type="button" class="' + (r.done ? 'secondary' : 'green') + '" onclick="toggleRequestDone(' + r.id + ')">' + (r.done ? '검토 중으로 변경' : '✅ 완료 처리') + '</button>' : '') + ((hasAdmin || r.author === nick) ? '<button type="button" class="red" onclick="delRequest(' + r.id + ',\'' + escAttr(r.author) + '\')">삭제</button>' : '') + '</div></div>').join('') || '<p class="muted">접수된 업데이트 요청이 없습니다.</p>';
+  if(requestsEl) requestsEl.innerHTML = (st.requests || []).map(r => '<div class="item"><b>' + esc(r.title) + '</b> <span class="badge-req">' + esc(r.category || '요청') + '</span> <span class="' + (r.done ? 'badge-done' : 'pill') + '">' + (r.done ? '✅ 반영 완료' : '⏳ 검토 중') + '</span><p style="white-space:pre-wrap">' + esc(r.body) + '</p><small class="muted">요청자: ' + esc(r.author) + ' (' + esc(getEffectiveGuildLabel(r.author, r.guild)) + ') · ' + formatFullDateTime(r.time) + '</small><div style="margin-top:6px">' + (hasAdmin ? '<button type="button" class="' + (r.done ? 'secondary' : 'green') + '" onclick="toggleRequestDone(' + r.id + ')">' + (r.done ? '검토 중으로 변경' : '✅ 완료 처리') + '</button>' : '') + ((hasAdmin || r.author === nick) ? '<button type="button" class="red" onclick="delRequest(' + r.id + ',\'' + escAttr(r.author) + '\')">삭제</button>' : '') + '</div></div>').join('') || '<p class="muted">접수된 업데이트 요청이 없습니다.</p>';
 
   const membersHeadingEl = document.getElementById('membersHeading');
   const membersDescEl = document.getElementById('membersDesc');
@@ -2748,23 +2815,24 @@ function render(){
         membersHeadingEl.innerHTML = '길드별 소속 길드원 목록 <span class="pill">고유관리자 · 길드별 분류</span>';
       }
       if(membersDescEl){
-        membersDescEl.textContent = '길드별로 등록된 길드원을 나누어 표시합니다. 추가 길드를 삭제하면 해당 길드에 등록된 길드원이 자동으로 삭제됩니다.';
+        membersDescEl.textContent = '길드별로 등록된 길드원을 나누어 표시합니다. 고유관리자는 관리자 소속으로 표시되며, 추가 길드를 삭제하면 해당 길드에 등록된 길드원이 자동으로 삭제됩니다.';
       }
-      const guildBuckets = getAvailableGuilds(st);
+      const guildBuckets = [OWNER_GUILD, ...getAvailableGuilds(st)];
       const allMembersList = st.members || [];
       membersEl.innerHTML = guildBuckets.map(gName => {
         const gMembers = allMembersList.filter(m => {
-          if(m === st.owner) return guildKeyNorm(gName) === guildKeyNorm(PRIMARY_GUILD);
-          const mG = normalizeGuildName((st.guildMembership || {})[m]) || PRIMARY_GUILD;
+          if(isOwnerUser(m)) return guildKeyNorm(gName) === guildKeyNorm(OWNER_GUILD);
+          if(guildKeyNorm(gName) === guildKeyNorm(OWNER_GUILD)) return false;
+          const mG = getEffectiveGuildLabel(m, PRIMARY_GUILD);
           return guildKeyNorm(mG) === guildKeyNorm(gName);
         });
-        const icon = guildKeyNorm(gName) === guildKeyNorm(PRIMARY_GUILD) ? '⚔️' : '🏰';
+        const icon = guildKeyNorm(gName) === guildKeyNorm(OWNER_GUILD) ? '👑' : (guildKeyNorm(gName) === guildKeyNorm(PRIMARY_GUILD) ? '⚔️' : '🏰');
         const rowsHtml = gMembers.length
           ? gMembers.map(n => renderMemberRowHTML(n, gName, onlineMembers, isOwner, hasAdmin)).join('')
           : '<p class="muted" style="margin:0">이 길드에 등록된 길드원이 없습니다.</p>';
         return '<div class="guild-group-box">' +
           '<div class="guild-group-head">' +
-            '<span class="guild-group-title">' + icon + ' ' + esc(gName) + ' 길드</span>' +
+            '<span class="guild-group-title">' + icon + ' ' + esc(gName) + (guildKeyNorm(gName) === guildKeyNorm(OWNER_GUILD) ? ' 소속' : ' 길드') + '</span>' +
             '<span class="pill">소속 ' + gMembers.length + '명</span>' +
           '</div>' +
           rowsHtml +
@@ -2783,11 +2851,11 @@ function render(){
 
   const adminManageEl = document.getElementById('adminManage');
   if(adminManageEl){
-    const opCandidates = (isOwner ? (st.members || []) : scopedMembers).filter(n => n !== st.owner);
+    const opCandidates = (isOwner ? (st.members || []) : scopedMembers).filter(n => !isOwnerUser(n));
     adminManageEl.innerHTML = isOwner
       ? (opCandidates.map(n => {
           const isOp = isUserActiveOperator(n);
-          const mG = esc(normalizeGuildName((st.guildMembership || {})[n]) || PRIMARY_GUILD);
+          const mG = esc(getEffectiveGuildLabel(n, PRIMARY_GUILD));
           const pwInfo = isOp && (st.adminPws || {})[n] ? ' <small class="pill">PW: ' + esc(st.adminPws[n]) + '</small>' : '';
           return '<div class="item row"><span><b>' + esc(n) + '</b> <small class="pill">' + mG + '</small>' + pwInfo + '</span><button type="button" class="' + (isOp ? 'red' : 'green') + '" onclick="setAdmin(\'' + escAttr(n) + '\',' + (!isOp) + ')">' + (isOp ? '운영자 해제' : '운영자 지정') + '</button></div>';
         }).join('') || '<p class="muted">운영자로 지정할 길드원이 아직 없습니다.</p>')
@@ -2804,7 +2872,7 @@ function render(){
       if(addedGuildsEl){
         addedGuildsEl.innerHTML = customGuilds.length
           ? '<div class="muted" style="margin-bottom:6px"><b>등록된 추가 길드 (' + customGuilds.length + '개)</b></div>' + customGuilds.map(g => {
-              const mCount = (st.members || []).filter(m => m !== st.owner && guildKeyNorm(normalizeGuildName((st.guildMembership || {})[m])) === guildKeyNorm(g)).length;
+              const mCount = (st.members || []).filter(m => !isOwnerUser(m) && guildKeyNorm(getEffectiveGuildLabel(m, PRIMARY_GUILD)) === guildKeyNorm(g)).length;
               return '<div class="item member-item"><div class="member-left"><span class="member-nick">🏰 ' + esc(g) + '</span><span class="member-meta"><small class="pill">소속 길드원 ' + mCount + '명</small></span></div><div class="member-actions"><button type="button" class="red" onclick="deleteCustomGuild(\'' + escAttr(g) + '\')">길드 삭제</button></div></div>';
             }).join('')
           : '<p class="muted" style="margin:0 0 8px">추가로 등록된 길드가 없습니다.</p>';
@@ -2868,7 +2936,7 @@ function render(){
         : [{name:q.item || '아이템', qty:q.qty || 1, allocations:Array.isArray(q.allocations) ? q.allocations : []}];
       const summaryBadges = itemsList.map(it => '<span class="pill">' + esc(it.name) + ' ×' + (it.qty || 1) + '</span>').join('');
       const summaryLines = buildUserSummaryLines(itemsList, q.participants || []);
-      return '<div class="item"><div class="boss-log-top"><div class="list"><span>⚡</span>' + summaryBadges + '<span class="pill">진행: ' + esc(q.by || '-') + ' (' + esc(normalizeGuildName(q.guild) || PRIMARY_GUILD) + ')</span></div><span class="boss-log-time">🕒 ' + formatFullDateTime(q.time || q.id) + '</span></div><div style="margin-top:6px">' + (summaryLines.join('') || '<div class="muted">당첨 내역 없음</div>') + '</div><div style="margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><div class="muted">참여 인원 (' + ((q.participants || []).length) + '명): ' + ((q.participants || []).map(esc).join(', ') || '-') + '</div>' + (hasAdmin ? '<button type="button" class="red" style="padding:4px 8px;font-size:11px" onclick="delQuickLootLog(' + q.id + ')">기록 삭제</button>' : '') + '</div></div>';
+      return '<div class="item"><div class="boss-log-top"><div class="list"><span>⚡</span>' + summaryBadges + '<span class="pill">진행: ' + esc(q.by || '-') + ' (' + esc(getEffectiveGuildLabel(q.by, q.guild)) + ')</span></div><span class="boss-log-time">🕒 ' + formatFullDateTime(q.time || q.id) + '</span></div><div style="margin-top:6px">' + (summaryLines.join('') || '<div class="muted">당첨 내역 없음</div>') + '</div><div style="margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><div class="muted">참여 인원 (' + ((q.participants || []).length) + '명): ' + ((q.participants || []).map(esc).join(', ') || '-') + '</div>' + (hasAdmin ? '<button type="button" class="red" style="padding:4px 8px;font-size:11px" onclick="delQuickLootLog(' + q.id + ')">기록 삭제</button>' : '') + '</div></div>';
     }).join('') || '<p class="muted" style="margin:0">아직 진행된 빠른분배 기록이 없습니다.</p>';
   }
 
@@ -2876,10 +2944,10 @@ function render(){
   if(chatBox){
     const list = [...(st.chats || [])].slice(0, 80);
     chatBox.innerHTML = list.map(c => {
-      const g = esc(normalizeGuildName(c.guild) || PRIMARY_GUILD);
+      const g = esc(getEffectiveGuildLabel(c.author, c.guild));
       const a = esc(c.author);
-      const isStaff = c.titleBadge === '고유관리자' || c.titleBadge === '운영자' || c.author === st.owner || isUserActiveOperator(c.author);
-      const badgeTitle = c.titleBadge || (c.author === st.owner ? '고유관리자' : (isUserActiveOperator(c.author) ? '운영자' : ''));
+      const isStaff = c.titleBadge === '고유관리자' || c.titleBadge === '운영자' || isOwnerUser(c.author) || isUserActiveOperator(c.author);
+      const badgeTitle = c.titleBadge || (isOwnerUser(c.author) ? '고유관리자' : (isUserActiveOperator(c.author) ? '운영자' : ''));
       const senderLabel = isStaff && badgeTitle ? '(<span class="chat-title-red">' + esc(badgeTitle) + '</span>)' + a + '/' + g : a + '/' + g;
       return '<div class="chat-line"><div class="chat-meta"><span>' + senderLabel + '</span><span class="chat-time">' + new Date(c.time).toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit'}) + '</span></div><div class="chat-text">' + esc(c.text) + '</div></div>';
     }).join('') || '<p class="muted" style="margin:0">아직 채팅 내역이 없습니다.</p>';

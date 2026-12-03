@@ -53,6 +53,7 @@ textarea{min-height:85px}
 .status{font-size:11px;color:#8ddfbd;white-space:nowrap}
 .toast{position:fixed;bottom:85px;left:50%;transform:translateX(-50%);background:#30425e;border:1px solid #60738f;padding:12px 16px;border-radius:12px;z-index:20;max-width:92vw;text-align:center}
 .subtabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.subtabs.two-col{grid-template-columns:repeat(2,minmax(0,1fr))}
 .subtabs button{font-size:12px;padding:10px 4px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .subpage{display:none}.subpage.on{display:block}
 .badge-req{display:inline-flex;align-items:center;background:#3d2f52;color:#e2c6ff;border:1px solid #72559e;border-radius:6px;padding:2px 6px;font-size:11px;white-space:nowrap}
@@ -224,24 +225,62 @@ textarea{min-height:85px}
 </section>
 
 <section id="loot" class="page">
-  <div class="panel">
-    <h3>🎁 아이템 분배</h3>
-    <input id="lootItem" placeholder="아이템 이름">
-    <h4>참여자 선택 <span class="pill">다음 게임에도 유지됨</span></h4>
-    <div id="lootPeople" class="list"></div>
-    <div class="row">
-      <input id="lootAdd" placeholder="닉네임 직접 추가">
-      <button type="button" onclick="addLootPerson()">추가</button>
+  <div class="subtabs two-col">
+    <button type="button" id="subBtnGameLoot" class="active" onclick="showLootMode('gameLoot',this)">🎮 게임분배</button>
+    <button type="button" id="subBtnQuickLoot" class="secondary" onclick="showLootMode('quickLoot',this)">⚡ 빠른분배</button>
+  </div>
+
+  <div id="gameLoot" class="subpage on">
+    <div class="panel">
+      <h3>🎁 게임분배 (룰렛 · 사다리)</h3>
+      <input id="lootItem" placeholder="아이템 이름">
+      <h4>참여자 선택 <span class="pill">다음 게임에도 유지됨</span></h4>
+      <div id="lootPeople" class="list"></div>
+      <div class="row">
+        <input id="lootAdd" placeholder="닉네임 직접 추가">
+        <button type="button" onclick="addLootPerson()">추가</button>
+      </div>
+      <div class="row" style="justify-content:space-between;margin:6px 0 10px">
+        <p id="lootN" class="muted" style="margin:0"></p>
+        <button type="button" class="red" onclick="clearLootPeople()">일괄 체크 해제</button>
+      </div>
+      <button type="button" onclick="spin()">🎡 룰렛</button>
+      <button type="button" onclick="startLadder()">🪜 사다리</button>
+      <div id="drawArea"></div>
+      <h3>게임분배 이력</h3>
+      <div id="history"></div>
     </div>
-    <div class="row" style="justify-content:space-between;margin:6px 0 10px">
-      <p id="lootN" class="muted" style="margin:0"></p>
-      <button type="button" class="red" onclick="clearLootPeople()">일괄 체크 해제</button>
+  </div>
+
+  <div id="quickLoot" class="subpage">
+    <div class="panel">
+      <h3>⚡ 빠른분배</h3>
+      <p class="muted" style="margin-top:0">참여자를 선택한 뒤 아이템명과 수량을 입력하고 <b>분배시작</b>을 누르면 자동으로 배분되며 길드원 전체가 볼 수 있도록 기록됩니다.</p>
+      <h4>참여자 선택 <span class="pill">다음 분배에도 유지됨</span></h4>
+      <div id="quickLootPeople" class="list"></div>
+      <div class="row">
+        <input id="quickLootAdd" placeholder="닉네임 직접 추가">
+        <button type="button" onclick="addQuickLootPerson()">추가</button>
+      </div>
+      <div class="row" style="justify-content:space-between;margin:6px 0 10px">
+        <p id="quickLootN" class="muted" style="margin:0"></p>
+        <button type="button" class="red" onclick="clearLootPeople()">일괄 체크 해제</button>
+      </div>
+      <div class="row">
+        <input id="quickLootItem" placeholder="아이템명 입력" maxlength="50">
+        <input id="quickLootQty" type="number" min="1" max="999" value="1" placeholder="수량" style="max-width:130px">
+      </div>
+      <button type="button" class="green" style="width:100%;margin-top:6px" onclick="runQuickLoot()">⚡ 분배시작</button>
+      <div id="quickLootLatest"></div>
     </div>
-    <button type="button" onclick="spin()">🎡 룰렛</button>
-    <button type="button" onclick="startLadder()">🪜 사다리</button>
-    <div id="drawArea"></div>
-    <h3>분배 이력</h3>
-    <div id="history"></div>
+    <div class="panel">
+      <div class="row" style="justify-content:space-between;margin-bottom:6px">
+        <h3 style="margin:0">📜 길드 빠른분배 기록</h3>
+        <span class="pill" id="quickLootLogCount">0건</span>
+      </div>
+      <p class="muted" style="margin-top:0">진행된 빠른분배 내역이 저장되어 길드원들이 함께 확인할 수 있습니다.</p>
+      <div id="quickLootHistory"></div>
+    </div>
   </div>
 </section>
 
@@ -299,7 +338,7 @@ function formatFullDateTime(ts){
   const pad=n=>String(n).padStart(2,'0');
   return `${d.getFullYear()}년 ${pad(d.getMonth()+1)}월 ${pad(d.getDate())}일 ${pad(d.getHours())}시 ${pad(d.getMinutes())}분 ${pad(d.getSeconds())}초`;
 }
-let db=null,st={members:[],bannedIps:{},memberIps:{},removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:cloneDefaultBosses(),bossLogs:[],notices:[],boards:[],requests:[],chats:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW},nick='',token='',role='member',myClientIp='',lootSet=[],raidSet=[],lastNotice=0,spinBusy=false,ladderBusy=false,guildKey='공통',selectedGuild='폭군',entering=false,presenceChannel=null,heartbeatTimer=null,serverResetDone=false;
+let db=null,st={members:[],bannedIps:{},memberIps:{},removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:cloneDefaultBosses(),bossLogs:[],notices:[],boards:[],requests:[],chats:[],history:[],quickLootHistory:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW},nick='',token='',role='member',myClientIp='',lootSet=[],raidSet=[],lastNotice=0,spinBusy=false,ladderBusy=false,guildKey='공통',selectedGuild='폭군',entering=false,presenceChannel=null,heartbeatTimer=null,serverResetDone=false;
 
 let _monoTs=0;
 function nextMonoTs(){
@@ -352,7 +391,7 @@ function clearSession(){
 const localKeyPrefix='tyr_sync_cache_';
 const ONLINE_WINDOW_MS=90000;
 function cacheKey(){return localKeyPrefix+guildKey}
-function blankState(){return {members:[],bannedIps:{},memberIps:{},removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:cloneDefaultBosses(),bossLogs:[],notices:[],boards:[],requests:[],chats:[],history:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW}}
+function blankState(){return {members:[],bannedIps:{},memberIps:{},removedMembers:{},revokedOperators:{},operatorGrantedAt:{},passwordResetAt:{},guildMembership:{},lastSeen:{},bosses:cloneDefaultBosses(),bossLogs:[],notices:[],boards:[],requests:[],chats:[],history:[],quickLootHistory:[],admins:[],adminPws:{},memberPws:{},owner:null,ownerPw:FIXED_OWNER_PW}}
 function toast(m){let e=document.createElement('div');e.className='toast';e.textContent=String(m);document.body.append(e);setTimeout(()=>e.remove(),2600)}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function escAttr(s){return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'")}
@@ -586,6 +625,7 @@ function mergeGuildState(target, incoming){
     requests:mergeById(a.requests,b.requests),
     chats:mergeById(a.chats,b.chats).slice(0,120),
     history:mergeById(a.history,b.history),
+    quickLootHistory:mergeById(a.quickLootHistory,b.quickLootHistory).slice(0,150),
     admins:mergedAdmins,
     adminPws:mergedAdminPws,
     memberPws:mergedMemberPws,
@@ -1053,7 +1093,8 @@ function leave(){
   syncOwnerSetupBox();
 }
 function show(id,btn){document.querySelectorAll('.page').forEach(x=>x.classList.remove('on'));document.getElementById(id).classList.add('on');document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));btn?.classList.add('active');render()}
-function showBoard(id,btn){document.querySelectorAll('.subpage').forEach(x=>x.classList.remove('on'));document.getElementById(id).classList.add('on');document.querySelectorAll('.subtabs button').forEach(x=>{x.classList.remove('active');x.classList.add('secondary')});btn?.classList.remove('secondary');btn?.classList.add('active');render()}
+function showBoard(id,btn){document.querySelectorAll('#notice .subpage').forEach(x=>x.classList.remove('on'));document.getElementById(id).classList.add('on');document.querySelectorAll('#notice .subtabs button').forEach(x=>{x.classList.remove('active');x.classList.add('secondary')});btn?.classList.remove('secondary');btn?.classList.add('active');render()}
+function showLootMode(id,btn){document.querySelectorAll('#loot .subpage').forEach(x=>x.classList.remove('on'));document.getElementById(id).classList.add('on');document.querySelectorAll('#loot .subtabs button').forEach(x=>{x.classList.remove('active');x.classList.add('secondary')});btn?.classList.remove('secondary');btn?.classList.add('active');render()}
 function roleLabel(){return role==='owner'?'👑 고유관리자':role==='operator'?'🛡 운영자':'👤 일반 길드원'}
 function canAdmin(){return role==='owner'||role==='operator'}
 
@@ -1385,6 +1426,13 @@ async function setAdmin(n,enable){
 }
 
 function addLootPerson(){let n=lootAdd.value.trim();if(n&&!lootSet.includes(n))lootSet.push(n);lootAdd.value='';render()}
+function addQuickLootPerson(){
+  const inp=document.getElementById('quickLootAdd');
+  let n=(inp?inp.value:'').trim();
+  if(n&&!lootSet.includes(n))lootSet.push(n);
+  if(inp)inp.value='';
+  render();
+}
 function lootToggle(n){lootSet.includes(n)?lootSet=lootSet.filter(x=>x!==n):lootSet.push(n);render()}
 function clearLootPeople(){
   if(spinBusy||ladderBusy)return toast('추첨 진행 중에는 초기화할 수 없습니다');
@@ -1393,6 +1441,83 @@ function clearLootPeople(){
   render();
   toast('참여자 선택이 모두 해제되었습니다');
 }
+
+function shuffleArray(arr){
+  const copy=[...arr];
+  for(let i=copy.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [copy[i],copy[j]]=[copy[j],copy[i]];
+  }
+  return copy;
+}
+
+async function runQuickLoot(){
+  if(!nick)return toast('로그인 후 이용할 수 있습니다');
+  const itemInput=document.getElementById('quickLootItem');
+  const qtyInput=document.getElementById('quickLootQty');
+  const item=(itemInput?itemInput.value:'').trim()||'아이템';
+  const qty=Math.max(1,Math.min(999,parseInt(qtyInput?qtyInput.value:'1',10)||1));
+  const participants=[...lootSet];
+  if(participants.length<1)return toast('참여자를 1명 이상 선택하세요');
+
+  if(db)await pullAndMergeServerState();
+
+  // 수량만큼 자동 배분: 참여자 1명당 1개 우선 배분 후 남는 수량은 무작위 추가 배분
+  const counts=new Map(participants.map(p=>[p,0]));
+  let remaining=qty;
+  while(remaining>0){
+    const pool=shuffleArray(participants);
+    const take=Math.min(remaining,pool.length);
+    for(let i=0;i<take;i++){
+      const target=pool[i];
+      counts.set(target,(counts.get(target)||0)+1);
+      remaining--;
+    }
+  }
+
+  const allocations=participants
+    .map(p=>({name:p,count:counts.get(p)||0}))
+    .filter(a=>a.count>0);
+
+  const now=nextMonoTs();
+  const record={
+    id:now,
+    item,
+    qty,
+    allocations,
+    participants,
+    by:nick,
+    guild:selectedGuild||'폭군',
+    time:now
+  };
+
+  st.quickLootHistory=st.quickLootHistory||[];
+  st.quickLootHistory.unshift(record);
+  st.quickLootHistory=st.quickLootHistory.slice(0,150);
+
+  if(itemInput)itemInput.value='';
+  if(qtyInput)qtyInput.value='1';
+
+  const latestBox=document.getElementById('quickLootLatest');
+  if(latestBox){
+    latestBox.innerHTML=`<div class="notice" style="margin-top:10px">
+      <b>⚡ ${esc(item)} ×${qty} 자동 분배 완료!</b>
+      <div class="list" style="margin-top:6px">${allocations.map(a=>`<span class="online-chip">🏆 ${esc(a.name)} ${a.count}개</span>`).join('')}</div>
+    </div>`;
+  }
+
+  await writeState();
+  render();
+  toast('⚡ '+item+' ×'+qty+' 빠른분배 완료 및 기록 저장');
+}
+
+function delQuickLootLog(id){
+  if(!canAdmin())return toast('고유관리자 또는 운영자만 기록을 삭제할 수 있습니다');
+  st.quickLootHistory=(st.quickLootHistory||[]).filter(x=>x.id!==id);
+  writeState();
+  toast('빠른분배 기록이 삭제되었습니다');
+}
+
 let ladderState=null;
 function saveDraw(item,w,mode,keepVisual){
   const participants=[...lootSet];
@@ -1749,8 +1874,39 @@ function render(){
 
   document.getElementById('raidCheck').innerHTML=st.members.map(n=>`<button type="button" class="secondary" onclick="raidToggle('${escAttr(n)}')">${raidSet.includes(n)?'☑':'□'} ${esc(n)}</button>`).join('');
   document.getElementById('raidTotal').textContent='체크된 참여자 '+raidSet.length+'명';
-  document.getElementById('lootPeople').innerHTML=st.members.map(n=>`<button type="button" class="secondary" onclick="lootToggle('${escAttr(n)}')">${lootSet.includes(n)?'☑':'□'} ${esc(n)}</button>`).join('')+lootSet.filter(n=>!st.members.includes(n)).map(n=>`<button type="button" class="secondary" onclick="lootToggle('${escAttr(n)}')">☑ ${esc(n)}</button>`).join('');
+
+  const lootPeopleButtons=st.members.map(n=>`<button type="button" class="secondary" onclick="lootToggle('${escAttr(n)}')">${lootSet.includes(n)?'☑':'□'} ${esc(n)}</button>`).join('')+lootSet.filter(n=>!st.members.includes(n)).map(n=>`<button type="button" class="secondary" onclick="lootToggle('${escAttr(n)}')">☑ ${esc(n)}</button>`).join('');
+  document.getElementById('lootPeople').innerHTML=lootPeopleButtons;
   document.getElementById('lootN').textContent='선택 인원: '+lootSet.length+'명';
+
+  const quickLootPeopleEl=document.getElementById('quickLootPeople');
+  if(quickLootPeopleEl)quickLootPeopleEl.innerHTML=lootPeopleButtons;
+  const quickLootNEl=document.getElementById('quickLootN');
+  if(quickLootNEl)quickLootNEl.textContent='선택 인원: '+lootSet.length+'명';
+
+  const quickLogs=st.quickLootHistory||[];
+  const qCountEl=document.getElementById('quickLootLogCount');
+  if(qCountEl)qCountEl.textContent=quickLogs.length+'건';
+  const qHistEl=document.getElementById('quickLootHistory');
+  if(qHistEl){
+    qHistEl.innerHTML=quickLogs.map(q=>{
+      const allocs=Array.isArray(q.allocations)?q.allocations:[];
+      return `<div class="item">
+        <div class="boss-log-top">
+          <span>⚡ <b>${esc(q.item||'아이템')}</b> <span class="pill">수량 ${q.qty||1}개</span> <span class="pill">진행: ${esc(q.by||'-')} (${esc(q.guild||'폭군')})</span></span>
+          <span class="boss-log-time">🕒 ${formatFullDateTime(q.time||q.id)}</span>
+        </div>
+        <div style="margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <div class="list">
+            ${allocs.map(a=>`<span class="online-chip">🏆 ${esc(a.name)} ${a.count}개</span>`).join('')||'<span class="muted">배분 내역 없음</span>'}
+          </div>
+          ${canAdmin()?`<button type="button" class="red" style="padding:4px 8px;font-size:11px" onclick="delQuickLootLog(${q.id})">기록 삭제</button>`:''}
+        </div>
+        <div class="muted" style="margin-top:6px">참여 인원 (${(q.participants||[]).length}명): ${(q.participants||[]).map(esc).join(', ')||'-'}</div>
+      </div>`;
+    }).join('')||'<p class="muted" style="margin:0">아직 진행된 빠른분배 기록이 없습니다.</p>';
+  }
+
   const chatBox=document.getElementById('chatMessages');
   if(chatBox){
     const list=[...(st.chats||[])].slice(0,80);
@@ -1785,4 +1941,8 @@ window.leave=leave;
 window.toggleMyBossJoin=toggleMyBossJoin;
 window.endBoss=endBoss;
 window.clearLootPeople=clearLootPeople;
+window.showLootMode=showLootMode;
+window.addQuickLootPerson=addQuickLootPerson;
+window.runQuickLoot=runQuickLoot;
+window.delQuickLootLog=delQuickLootLog;
 </script></body></html>

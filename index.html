@@ -967,6 +967,7 @@ let raidSet = [];
 let lastNotice = 0;
 let spinBusy = false;
 let ladderBusy = false;
+let quickLootBusy = false;
 let guildKey = '공통';
 let selectedGuild = PRIMARY_GUILD;
 let entering = false;
@@ -1097,7 +1098,6 @@ function markMemberRemoved(userName, stateObj, ts){
   return now;
 }
 
-/* 삭제된 계정은 명시적 재로그인/새 계정 등록(allowFreshLogin) 외에는 절대 복귀하지 않도록 차단 */
 function isMemberRemovedOrKicked(userName, stateObj, activityTs, allowFreshLogin){
   const src = stateObj || st || {};
   if(!userName || isOwnerUser(userName, src)) return false;
@@ -3100,7 +3100,7 @@ function saveLocal(){
   updateHubHeaderStatus();
   renderBanListModal();
   if(syncCurrentUserRole(true)) return;
-  if(isQuickLootInputFocused()) return;
+  if(isQuickLootInputFocused() || quickLootBusy) return;
   render();
   renderMarketBoard();
 }
@@ -3148,7 +3148,6 @@ function ensureMemberRegistered(name, guildName, isFreshLogin){
   st.lastSeen[cleanName] = Math.max(Number(st.lastSeen[cleanName] || 0), nowTs);
 }
 
-/* 실제 현재 접속 중인 인원만 정확히 판정 */
 function getOnlineMembers(){
   const now = Date.now();
   const seenMap = st.lastSeen || {};
@@ -3719,7 +3718,7 @@ function ensureRealtimeStateSubscription(){
         renderMarketBoard();
         if(nick){
           if(syncCurrentUserRole(true)) return;
-          if(!isQuickLootInputFocused()) render();
+          if(!isQuickLootInputFocused() && !quickLootBusy) render();
         }
         const el = document.getElementById('syncStatus');
         if(el) el.textContent = '● 실시간 연결';
@@ -3892,7 +3891,7 @@ function startHeartbeat(){
   heartbeatTimer = setInterval(async () => {
     if(checkAndBlockBannedBrowser()) return;
     if(!nick) return;
-    if(entering || Date.now() < loginGraceUntil) return;
+    if(entering || Date.now() < loginGraceUntil || quickLootBusy) return;
     if(!myClientIp) await fetchClientIp();
     if(checkAndBlockBannedBrowser()) return;
     if(shouldForceLogoutMember()){
@@ -3961,7 +3960,7 @@ function ensureBroadcastChannel(){
         try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
       }
       updateHubHeaderStatus();
-      if(nick && !isQuickLootInputFocused()) render();
+      if(nick && !isQuickLootInputFocused() && !quickLootBusy) render();
     }).on('broadcast', {event:'member_removed'}, ({payload}) => {
       const removedNick = String((payload && payload.nick) || '').trim();
       const removedAt = Math.max(Number((payload && payload.removedAt) || 0), Date.now());
@@ -3975,7 +3974,7 @@ function ensureBroadcastChannel(){
         return;
       }
       updateHubHeaderStatus();
-      if(nick && !isQuickLootInputFocused()) render();
+      if(nick && !isQuickLootInputFocused() && !quickLootBusy) render();
     }).on('broadcast', {event:'guild_deleted'}, ({payload}) => {
       if(entering || Date.now() < loginGraceUntil) return;
       const delName = (payload && payload.guildName) || '';
@@ -3999,7 +3998,7 @@ function ensureBroadcastChannel(){
         renderMarketBoard();
         if(nick && syncCurrentUserRole(true)) return;
         try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
-        if(nick && !isQuickLootInputFocused()) render();
+        if(nick && !isQuickLootInputFocused() && !quickLootBusy) render();
         const el = document.getElementById('syncStatus');
         if(el && el.textContent.indexOf('⚠️') === 0) el.textContent = '● 브로드캐스트 동기화';
       }
@@ -4091,7 +4090,7 @@ async function startRealtime(){
     ensureRealtimeStateSubscription();
     const syncEl = document.getElementById('syncStatus');
     if(syncEl) syncEl.textContent = '● 서버 연결';
-    if(nick && !isQuickLootInputFocused()) render();
+    if(nick && !isQuickLootInputFocused() && !quickLootBusy) render();
 
     const activeNick = resolveActiveNick();
     const pKey = activeNick ? ('m:' + activeNick) : ('g:' + getGuestSessionId());
@@ -4122,7 +4121,6 @@ async function startRealtime(){
         const seenTs = Number(latest.at || Date.now());
         if(!realNick) return;
 
-        /* 삭제된 계정은 명시적 재로그인/새 계정 등록 외에는 Presence 동기화로 강제 복귀하지 않음 */
         if(isMemberRemovedOrKicked(realNick, st, seenTs, false)){
           purgeDeletedMemberFromState(realNick, st);
           return;
@@ -4697,8 +4695,7 @@ async function delBoard(id){
   if(syncCurrentUserRole(true)) return;
   const item = (st.boards || []).find(x => String(x.id) === String(id));
   if(!item) return;
-  const isStaff = await verifyAdminAction();
-  if(item.author !== nick && !isStaff) return toast('본인이 작성한 글만 삭제할 수 있습니다');
+  if(!canAdmin() && item.author !== nick) return toast('본인이 작성한 글이나 관리자·운영자만 삭제할 수 있습니다');
   const now = nextMonoTs();
   st.deletedBoardIds = st.deletedBoardIds || {};
   st.deletedBoardIds[String(id)] = Math.max(Number(st.deletedBoardIds[String(id)] || 0), now, Number(id || 0));
@@ -4709,12 +4706,12 @@ async function delBoard(id){
 
 async function postRequest(){
   if(syncCurrentUserRole(true)) return;
-  const rtCatEl = document.getElementById('rtCategory');
   const rtEl = document.getElementById('rt');
   const rbEl = document.getElementById('rb');
-  const cat = (rtCatEl && rtCatEl.value) || '기능 추가';
+  const catEl = document.getElementById('rtCategory');
   const t = (rtEl && rtEl.value ? rtEl.value : '').trim();
   const b = (rbEl && rbEl.value ? rbEl.value : '').trim();
+  const cat = (catEl && catEl.value) || '기능 추가';
   if(!t || !b) return toast('요청 제목과 내용을 입력하세요');
   const id = nextMonoTs();
   st.requests = st.requests || [];
@@ -4726,7 +4723,7 @@ async function postRequest(){
 }
 
 async function toggleReqDone(id){
-  if(!(await verifyAdminAction())) return toast('고유관리자 또는 운영자만 처리 상태를 변경할 수 있습니다');
+  if(!(await verifyAdminAction())) return toast('완료 처리는 고유관리자 또는 운영자만 가능합니다');
   const item = (st.requests || []).find(x => String(x.id) === String(id));
   if(item){ item.done = !item.done; await writeState(); }
 }
@@ -4735,20 +4732,13 @@ async function delRequest(id){
   if(syncCurrentUserRole(true)) return;
   const item = (st.requests || []).find(x => String(x.id) === String(id));
   if(!item) return;
-  const isStaff = await verifyAdminAction();
-  if(item.author !== nick && !isStaff) return toast('본인이 작성한 요청만 삭제할 수 있습니다');
+  if(!canAdmin() && item.author !== nick) return toast('본인이 작성한 요청이나 관리자·운영자만 삭제할 수 있습니다');
   const now = nextMonoTs();
   st.deletedRequestIds = st.deletedRequestIds || {};
   st.deletedRequestIds[String(id)] = Math.max(Number(st.deletedRequestIds[String(id)] || 0), now, Number(id || 0));
   st.requests = (st.requests || []).filter(x => String(x.id) !== String(id));
   await writeState();
-  toast('요청이 삭제되었습니다');
-}
-
-function formatChatTime(ts){
-  const d = new Date(ts || Date.now());
-  const pad = n => String(n).padStart(2, '0');
-  return pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  toast('업데이트 요청이 삭제되었습니다');
 }
 
 async function sendChat(){
@@ -4756,611 +4746,687 @@ async function sendChat(){
   const inp = document.getElementById('chatInput');
   const txt = (inp && inp.value ? inp.value : '').trim();
   if(!txt) return;
-  ensureMemberRegistered(nick, selectedGuild, false);
+  const now = nextMonoTs();
   st.chats = st.chats || [];
-  st.chats.unshift({
-    id: nextMonoTs(),
-    author: nick,
-    guild: selectedGuild,
-    role: role,
-    isOwner: isOwnerUser(nick),
-    text: txt,
-    time: Date.now()
-  });
+  st.chats.unshift({id:now, author:nick, roleType:role, text:txt, guild:selectedGuild, time:now});
   st.chats = st.chats.slice(0, 120);
-  if(inp){ inp.value = ''; inp.focus(); }
+  inp.value = '';
   await writeState();
+}
+
+function formatChatTime(ts){
+  if(!ts) return '';
+  const d = new Date(ts);
+  const pad = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
 }
 
 function renderChat(){
   const box = document.getElementById('chatMessages');
   if(!box) return;
-  const list = [...(st.chats || [])].reverse();
+  const list = [...(st.chats || [])].slice(0, 80).reverse();
   if(!list.length){
-    box.innerHTML = '<div class="muted" style="text-align:center;padding:24px 8px">아직 채팅 메시지가 없습니다. 첫 메시지를 남겨보세요!</div>';
+    box.innerHTML = '<div class="muted" style="text-align:center;padding:18px 0">아직 채팅 메시지가 없습니다. 첫 메시지를 남겨보세요!</div>';
     return;
   }
-  const prevScrollTop = box.scrollTop;
-  const wasNearBottom = (box.scrollHeight - box.clientHeight - box.scrollTop) < 60;
   box.innerHTML = list.map(c => {
-    const isRedTitle = Boolean(c.isOwner || c.role === 'owner' || isOwnerUser(c.author));
-    const gLabel = isRedTitle ? OWNER_GUILD : (normalizeGuildName(c.guild) || PRIMARY_GUILD);
-    const titleHtml = isRedTitle
-      ? '<span class="chat-title-red">👑 ' + esc(c.author) + ' (' + esc(OWNER_GUILD) + ')</span>'
-      : '<span>' + esc(c.author) + ' (' + esc(gLabel) + ')</span>';
-    return '<div class="chat-line">' +
-      '<div class="chat-meta">' + titleHtml + '<span class="chat-time">' + formatChatTime(c.time) + '</span></div>' +
-      '<div class="chat-text">' + esc(c.text) + '</div>' +
-    '</div>';
+    const isStaffChat = c.roleType === 'owner' || c.roleType === 'operator';
+    const nameCls = isStaffChat ? 'chat-title-red' : '';
+    const guildTag = isStaffChat ? '' : (' [' + esc(c.guild || PRIMARY_GUILD) + ']');
+    return '<div class="chat-line"><div class="chat-meta"><span class="' + nameCls + '">' + esc(c.author || '익명') + guildTag + '</span><span class="chat-time">' + formatChatTime(c.time) + '</span></div><div class="chat-text">' + esc(c.text || '') + '</div></div>';
   }).join('');
-  if(wasNearBottom || prevScrollTop === 0){
-    box.scrollTop = box.scrollHeight;
-  }else{
-    box.scrollTop = prevScrollTop;
-  }
+  box.scrollTop = box.scrollHeight;
 }
 
-function toggleRaid(name){
-  if(syncCurrentUserRole(true)) return;
-  if(!isMemberInGuild(name, selectedGuild)) return toast('소속 길드원만 레이드 참여 체크가 가능합니다');
-  const i = raidSet.indexOf(name);
-  if(i >= 0) raidSet.splice(i, 1); else raidSet.push(name);
-  render();
+function syncLootSelectionWithPool(){
+  const pool = getLootSelectablePool();
+  const poolByKey = new Map(pool.map(p => [nickKeyNorm(p), p]));
+  const nextSelected = [];
+  lootSet.forEach(p => {
+    const matched = poolByKey.get(nickKeyNorm(p));
+    if(matched && !nextSelected.some(x => nickKeyNorm(x) === nickKeyNorm(matched))){
+      nextSelected.push(matched);
+    }
+  });
+  lootSet = nextSelected;
+}
+
+function addPerson(name){
+  const clean = String(name || '').trim();
+  if(!clean) return;
+  const pool = getLootSelectablePool();
+  const matched = pool.find(p => nickKeyNorm(p) === nickKeyNorm(clean)) || clean;
+  if(!lootSet.some(p => nickKeyNorm(p) === nickKeyNorm(matched))){
+    lootSet.push(matched);
+  }
+  renderLoot();
 }
 
 function addLootPerson(){
-  if(syncCurrentUserRole(true)) return;
   const inp = document.getElementById('lootAdd');
-  const n = (inp && inp.value ? inp.value : '').trim();
-  if(!n) return;
-  const matched = getLootSelectablePool().find(m => nickKeyNorm(m) === nickKeyNorm(n));
-  const finalName = matched || n;
-  if(!lootSet.some(p => nickKeyNorm(p) === nickKeyNorm(finalName))) lootSet.push(finalName);
+  if(!inp) return;
+  const n = inp.value.trim();
+  if(!n) return toast('추가할 닉네임을 입력하세요');
+  addPerson(n);
   inp.value = '';
-  inp.focus();
-  render();
 }
 
 function addQuickLootPerson(){
-  if(syncCurrentUserRole(true)) return;
   const inp = document.getElementById('quickLootAdd');
-  const n = (inp && inp.value ? inp.value : '').trim();
-  if(!n) return;
-  const matched = getLootSelectablePool().find(m => nickKeyNorm(m) === nickKeyNorm(n));
-  const finalName = matched || n;
-  if(!lootSet.some(p => nickKeyNorm(p) === nickKeyNorm(finalName))) lootSet.push(finalName);
+  if(!inp) return;
+  const n = inp.value.trim();
+  if(!n) return toast('추가할 닉네임을 입력하세요');
+  addPerson(n);
   inp.value = '';
-  inp.focus();
-  render();
-}
-
-function toggleLoot(name){
-  if(syncCurrentUserRole(true)) return;
-  const idx = lootSet.findIndex(p => nickKeyNorm(p) === nickKeyNorm(name));
-  if(idx >= 0) lootSet.splice(idx, 1); else lootSet.push(name);
-  render();
 }
 
 function clearLootPeople(){
-  if(syncCurrentUserRole(true)) return;
+  if(!lootSet.length) return toast('해제할 참여자가 없습니다');
   lootSet = [];
-  render();
+  renderLoot();
+  toast('선택된 참여자가 모두 해제되었습니다');
 }
 
-let quickLootItemsDraft = [{name:'', qty:'1'}];
-
-function syncQuickLootDraftFromDom(){
+function ensureQuickLootRowsInitialized(){
   const wrap = document.getElementById('quickLootItemRows');
   if(!wrap) return;
-  const rows = [...wrap.querySelectorAll('.loot-item-row')];
-  if(!rows.length) return;
-  quickLootItemsDraft = rows.map(r => {
-    const nameEl = r.querySelector('.ql-item-name');
-    const qtyEl = r.querySelector('.ql-item-qty');
-    return {
-      name: nameEl ? nameEl.value : '',
-      qty: qtyEl ? qtyEl.value : '1'
-    };
-  });
-}
-
-function addQuickLootItemRow(prefName, prefQty){
-  syncQuickLootDraftFromDom();
-  quickLootItemsDraft.push({
-    name: prefName != null ? String(prefName) : '',
-    qty: prefQty != null ? String(prefQty) : '1'
-  });
-  renderQuickLootItemRows(true);
-}
-
-function removeQuickLootItemRow(idx){
-  syncQuickLootDraftFromDom();
-  if(quickLootItemsDraft.length <= 1){
-    quickLootItemsDraft = [{name:'', qty:'1'}];
-  }else{
-    quickLootItemsDraft.splice(idx, 1);
+  if(!wrap.children.length){
+    addQuickLootItemRow('', '1');
   }
-  renderQuickLootItemRows(true);
 }
 
-function renderQuickLootItemRows(forceRebuild){
+function addQuickLootItemRow(initName, initQty){
   const wrap = document.getElementById('quickLootItemRows');
   if(!wrap) return;
-  if(!Array.isArray(quickLootItemsDraft) || !quickLootItemsDraft.length){
-    quickLootItemsDraft = [{name:'', qty:'1'}];
-  }
-  if(!forceRebuild && wrap.children.length === quickLootItemsDraft.length && isQuickLootInputFocused()){
-    return;
-  }
-  wrap.innerHTML = quickLootItemsDraft.map((row, idx) =>
-    '<div class="loot-item-row">' +
-      '<input type="text" class="loot-item-name ql-item-name" placeholder="아이템명 입력" value="' + esc(row.name) + '" oninput="syncQuickLootDraftFromDom()">' +
-      '<input type="number" class="loot-item-qty ql-item-qty" min="1" max="999" placeholder="수량" value="' + esc(row.qty) + '" oninput="syncQuickLootDraftFromDom()">' +
-      '<button type="button" class="red loot-item-del" onclick="removeQuickLootItemRow(' + idx + ')" title="항목 삭제">✕</button>' +
-    '</div>'
-  ).join('');
-}
+  const row = document.createElement('div');
+  row.className = 'loot-item-row';
 
-function shuffleArray(arr){
-  const copy = [...arr];
-  for(let i = copy.length - 1; i > 0; i--){
-    const j = Math.floor(Math.random() * (i + 1));
-    const tmp = copy[i];
-    copy[i] = copy[j];
-    copy[j] = tmp;
-  }
-  return copy;
-}
+  const nameInp = document.createElement('input');
+  nameInp.className = 'ql-item-name loot-item-name';
+  nameInp.placeholder = '아이템 이름 (예: 봉인의서)';
+  nameInp.maxLength = 40;
+  nameInp.value = initName || '';
 
-function getActiveLootParticipants(){
-  const pool = getLootSelectablePool();
-  const poolMap = new Map();
-  pool.forEach(m => poolMap.set(nickKeyNorm(m), m));
-  const seen = new Set();
-  const result = [];
-  (lootSet || []).forEach(p => {
-    const clean = String(p || '').trim();
-    const key = nickKeyNorm(clean);
-    if(!key || seen.has(key)) return;
-    seen.add(key);
-    result.push(poolMap.get(key) || clean);
+  const qtyInp = document.createElement('input');
+  qtyInp.type = 'text';
+  qtyInp.inputMode = 'numeric';
+  qtyInp.pattern = '[0-9]*';
+  qtyInp.className = 'ql-item-qty loot-item-qty';
+  qtyInp.placeholder = '수량';
+  qtyInp.value = (initQty != null && String(initQty).trim() !== '') ? String(initQty) : '1';
+  qtyInp.addEventListener('input', () => {
+    const digitsOnly = String(qtyInp.value || '').replace(/[^0-9]/g, '');
+    if(qtyInp.value !== digitsOnly) qtyInp.value = digitsOnly;
   });
-  return result;
-}
 
-async function runQuickLoot(){
-  if(syncCurrentUserRole(true)) return;
-  if(db) await pullAndMergeServerState();
-  if(!nick) return;
-  syncQuickLootDraftFromDom();
-  const activeGuild = getActiveLootGuildName();
-  const participants = getActiveLootParticipants();
-  if(!participants.length) return toast('참여자를 1명 이상 선택하세요');
-
-  const rawRows = [...document.querySelectorAll('#quickLootItemRows .loot-item-row')];
-  const parsedItems = [];
-  for(let i = 0; i < rawRows.length; i++){
-    const nameEl = rawRows[i].querySelector('.ql-item-name');
-    const qtyEl = rawRows[i].querySelector('.ql-item-qty');
-    const itemName = (nameEl && nameEl.value ? nameEl.value : '').trim();
-    const qtyVal = parseInt((qtyEl && qtyEl.value ? qtyEl.value : '0'), 10);
-    if(!itemName && (!qtyVal || qtyVal <= 0)) continue;
-    if(!itemName) return toast((i + 1) + '번째 아이템 이름을 입력하세요');
-    if(!qtyVal || qtyVal <= 0) return toast("'" + itemName + "'의 수량(1 이상)을 입력하세요");
-    parsedItems.push({name: itemName, qty: Math.min(999, qtyVal)});
-  }
-  if(!parsedItems.length) return toast('분배할 아이템명과 수량을 입력하세요');
-
-  const summaryMap = new Map();
-  participants.forEach(p => summaryMap.set(p, new Map()));
-
-  const itemDescriptions = [];
-  parsedItems.forEach(it => {
-    itemDescriptions.push(it.name + ' ' + it.qty + '개');
-    for(let q = 0; q < it.qty; q++){
-      const roundOrder = shuffleArray(participants);
-      const picked = roundOrder[Math.floor(Math.random() * roundOrder.length)];
-      const userMap = summaryMap.get(picked);
-      userMap.set(it.name, (userMap.get(it.name) || 0) + 1);
+  const delBtn = document.createElement('button');
+  delBtn.type = 'button';
+  delBtn.className = 'red loot-item-del';
+  delBtn.textContent = '✕';
+  delBtn.title = '아이템 행 삭제';
+  delBtn.onclick = () => {
+    if(wrap.children.length <= 1){
+      nameInp.value = '';
+      qtyInp.value = '1';
+      return;
     }
+    row.remove();
+  };
+
+  row.appendChild(nameInp);
+  row.appendChild(qtyInp);
+  row.appendChild(delBtn);
+  wrap.appendChild(row);
+}
+
+function getQuickLootItemsInput(){
+  const wrap = document.getElementById('quickLootItemRows');
+  if(!wrap) return [];
+  const rows = [...wrap.querySelectorAll('.loot-item-row')];
+  const parsed = [];
+  for(let i = 0; i < rows.length; i++){
+    const nameEl = rows[i].querySelector('.ql-item-name');
+    const qtyEl = rows[i].querySelector('.ql-item-qty');
+    const itemName = (nameEl && nameEl.value ? nameEl.value : '').trim();
+    const qtyRaw = String((qtyEl && qtyEl.value) || '').trim();
+    const qty = parseInt(qtyRaw.replace(/[^0-9]/g, ''), 10);
+    if(!itemName && (!qtyRaw || qtyRaw === '1')) continue;
+    if(!itemName) return {error: '아이템 이름을 입력하세요 (' + (i + 1) + '번째 줄)'};
+    if(!Number.isFinite(qty) || qty < 1 || qty > 500) return {error: "'" + itemName + "' 수량은 1~500 사이로 입력하세요"};
+    parsed.push({name: itemName, qty: qty});
+  }
+  return {items: parsed};
+}
+
+function getCapturedLootParticipants(){
+  const activeNick = resolveActiveNick();
+  const list = [...lootSet];
+  const pushUnique = candidate => {
+    const clean = String(candidate || '').trim();
+    if(!clean) return;
+    if(!list.some(p => nickKeyNorm(p) === nickKeyNorm(clean))){
+      list.push(clean);
+    }
+  };
+  const directInputs = ['quickLootAdd', 'lootAdd'];
+  directInputs.forEach(id => {
+    const el = document.getElementById(id);
+    if(el && el.value && el.value.trim()){
+      pushUnique(el.value.trim());
+    }
+  });
+  if(activeNick){
+    pushUnique(activeNick);
+  }
+  return list;
+}
+
+function distributeItemsRandomly(participants, items){
+  const counts = {};
+  participants.forEach(p => { counts[p] = 0; });
+
+  const itemBreakdowns = items.map(it => {
+    const perPerson = {};
+    participants.forEach(p => { perPerson[p] = 0; });
+    for(let q = 0; q < it.qty; q++){
+      const pickIdx = Math.floor(Math.random() * participants.length);
+      const chosen = participants[pickIdx];
+      perPerson[chosen] += 1;
+      counts[chosen] += 1;
+    }
+    const parts = participants
+      .filter(p => perPerson[p] > 0)
+      .map(p => p + ' ' + perPerson[p] + '개');
+    return {
+      name: it.name,
+      qty: it.qty,
+      perPerson: perPerson,
+      summaryLine: it.name + ' (' + it.qty + '개): ' + (parts.length ? parts.join(', ') : '0개')
+    };
   });
 
   const allocations = participants.map(p => {
-    const uMap = summaryMap.get(p);
-    const items = [];
-    uMap.forEach((cnt, iName) => {
-      if(cnt > 0) items.push(iName + ' ' + cnt + '개');
-    });
+    const owned = itemBreakdowns
+      .filter(ib => (ib.perPerson[p] || 0) > 0)
+      .map(ib => ib.name + ' ' + ib.perPerson[p] + '개');
     return {
       nick: p,
-      items: items
+      count: counts[p] || 0,
+      items: owned
     };
   });
 
-  const record = {
-    id: nextMonoTs(),
-    guild: activeGuild,
-    itemsText: itemDescriptions.join(', '),
-    items: parsedItems,
-    participants: participants,
-    allocations: allocations,
-    by: nick,
-    time: Date.now()
-  };
-
-  st.quickLootHistory = st.quickLootHistory || [];
-  st.quickLootHistory.unshift(record);
-  st.quickLootHistory = st.quickLootHistory.slice(0, 150);
-  quickLootItemsDraft = [{name:'', qty:'1'}];
-  renderQuickLootItemRows(true);
-
-  await writeState();
-  toast('⚡ 빠른분배 완료! (' + record.itemsText + ')');
+  return {allocations, itemBreakdowns};
 }
 
-function renderQuickLootLatest(record){
-  const box = document.getElementById('quickLootLatest');
-  if(!box) return;
-  if(!record){
-    box.innerHTML = '';
-    return;
+async function runQuickLoot(){
+  if(quickLootBusy) return;
+  const currentActor = resolveActiveNick() || nick || '진행자';
+  const targetGuildName = getActiveLootGuildName();
+
+  if(db){
+    try{
+      const resp = await db.from('guild_state').select('data').eq('guild_key', guildKey).maybeSingle();
+      if(!resp.error && resp.data && resp.data.data){
+        st = mergeGuildState(st, resp.data.data);
+      }
+    }catch(_){}
   }
-  const rowsHtml = (record.allocations || []).map(a => {
-    const rightTxt = (a.items && a.items.length) ? a.items.join(', ') : '미당첨';
+
+  const participants = getCapturedLootParticipants();
+  if(!participants.length) return toast('분배할 참여자를 1명 이상 선택하거나 추가하세요');
+  lootSet = [...participants];
+
+  const parsed = getQuickLootItemsInput();
+  if(parsed.error) return toast(parsed.error);
+  if(!parsed.items || !parsed.items.length) return toast('분배할 아이템 이름과 수량을 입력하세요');
+
+  quickLootBusy = true;
+  try{
+    const {allocations, itemBreakdowns} = distributeItemsRandomly(participants, parsed.items);
+    const now = nextMonoTs();
+    const record = {
+      id: now,
+      guild: targetGuildName,
+      by: currentActor,
+      participants: [...participants],
+      items: parsed.items,
+      itemBreakdowns: itemBreakdowns,
+      allocations: allocations,
+      time: now
+    };
+
+    st.quickLootHistory = st.quickLootHistory || [];
+    st.quickLootHistory.unshift(record);
+    st.quickLootHistory = st.quickLootHistory.slice(0, 150);
+
+    try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
+    renderQuickLootResults();
+    renderQuickLootHistory();
+
+    if(db){
+      await pushStateToServer();
+    }
+    toast('⚡ 빠른분배 완료! (' + parsed.items.map(x => x.name + ' ' + x.qty + '개').join(', ') + ')');
+  }finally{
+    quickLootBusy = false;
+  }
+}
+
+async function delQuickLootRecord(id){
+  if(!nick) return toast('로그인 후 삭제할 수 있습니다');
+  if(db) await pullAndMergeServerState();
+  const rec = (st.quickLootHistory || []).find(x => String(x.id) === String(id));
+  if(!rec) return toast('기록을 찾을 수 없습니다');
+  if(!canAdmin() && rec.by !== nick) return toast('분배를 진행한 본인 또는 고유관리자·운영자만 삭제할 수 있습니다');
+  if(!confirm('이 빠른분배 기록을 삭제할까요?')) return;
+  st.quickLootHistory = (st.quickLootHistory || []).filter(x => String(x.id) !== String(id));
+  await writeState();
+  toast('빠른분배 기록이 삭제되었습니다');
+}
+
+function buildQuickLootRecordHTML(rec, showDelete){
+  const itemsHeader = (rec.items || []).map(it => esc(it.name) + ' ' + Number(it.qty || 0) + '개').join(' · ');
+  const breakdowns = Array.isArray(rec.itemBreakdowns) && rec.itemBreakdowns.length
+    ? rec.itemBreakdowns
+    : (rec.items || []).map(it => {
+        const parts = (rec.allocations || [])
+          .filter(a => (a.items || []).some(line => line.indexOf(it.name + ' ') === 0))
+          .map(a => {
+            const found = (a.items || []).find(line => line.indexOf(it.name + ' ') === 0);
+            const cntMatch = found ? found.match(/(\d+)개$/) : null;
+            return a.nick + ' ' + (cntMatch ? cntMatch[1] : '1') + '개';
+          });
+        return {summaryLine: it.name + ' (' + it.qty + '개): ' + (parts.length ? parts.join(', ') : '0개')};
+      });
+
+  const breakdownHtml = breakdowns.length
+    ? '<div class="muted" style="margin:6px 0 8px;line-height:1.55">' +
+        breakdowns.map(b => '• ' + esc(b.summaryLine)).join('<br>') +
+      '</div>'
+    : '';
+
+  const rowsHtml = (rec.allocations || []).map(a => {
+    const itemSummary = (a.items && a.items.length) ? a.items.join(', ') : '0개';
     return '<div class="quick-summary-row">' +
       '<span class="quick-summary-nick">' + esc(a.nick) + '</span> : ' +
-      '<span class="quick-summary-items">' + esc(rightTxt) + '</span>' +
+      '<span class="quick-summary-items">' + esc(itemSummary) + '</span>' +
     '</div>';
   }).join('');
 
-  box.innerHTML = '<div class="item" style="margin-top:12px;background:#122038;border-color:#49679c">' +
-    '<div class="row" style="justify-content:space-between;margin-bottom:6px">' +
-      '<b style="color:#ffd66e;font-size:15px">🎉 최신 분배 결과 · ' + esc(record.itemsText || '') + '</b>' +
-      '<span class="pill">' + esc(record.guild || PRIMARY_GUILD) + '</span>' +
-    '</div>' +
-    '<div class="muted" style="margin-bottom:6px">진행자: ' + esc(record.by || '-') + ' · ' + formatFullDateTime(record.time) + '</div>' +
+  return '<div class="item">' +
+    '<div style="font-size:15px;font-weight:900;color:#ffd66e">⚡ ' + (itemsHeader || '빠른분배') + '</div>' +
+    '<div class="muted" style="margin-top:3px">[' + esc(rec.guild || PRIMARY_GUILD) + ' · 진행: ' + esc(rec.by || '-') + ' · ' + esc(formatFullDateTime(rec.time || rec.id)) + ']</div>' +
+    (showDelete ? '<div style="margin-top:6px"><button type="button" class="red" style="padding:5px 10px;font-size:12px" onclick="delQuickLootRecord(' + rec.id + ')">삭제</button></div>' : '') +
+    breakdownHtml +
     rowsHtml +
   '</div>';
 }
 
-function renderQuickLootHistory(){
-  const listEl = document.getElementById('quickLootHistory');
-  const badgeEl = document.getElementById('quickLootLogCount');
-  if(!listEl) return;
+function renderQuickLootResults(){
+  const latestEl = document.getElementById('quickLootLatest');
+  if(!latestEl) return;
   const list = st.quickLootHistory || [];
-  if(badgeEl) badgeEl.textContent = list.length + '건';
-  renderQuickLootLatest(list[0] || null);
-
   if(!list.length){
-    listEl.innerHTML = '<div class="muted" style="text-align:center;padding:16px 8px">아직 진행된 빠른분배 기록이 없습니다.</div>';
+    latestEl.innerHTML = '';
     return;
   }
-  listEl.innerHTML = list.map(rec => {
-    const summaryLines = (rec.allocations || []).map(a => {
-      const rightTxt = (a.items && a.items.length) ? a.items.join(', ') : '미당첨';
-      return '<div class="quick-summary-row">' +
-        '<span class="quick-summary-nick">' + esc(a.nick) + '</span> : ' +
-        '<span class="quick-summary-items">' + esc(rightTxt) + '</span>' +
-      '</div>';
-    }).join('');
-    return '<div class="item">' +
-      '<div class="boss-head">' +
-        '<div><b>⚡ ' + esc(rec.itemsText || '') + '</b> <span class="pill">' + esc(rec.guild || PRIMARY_GUILD) + '</span></div>' +
-        '<span class="boss-log-time">' + formatFullDateTime(rec.time) + '</span>' +
-      '</div>' +
-      '<div class="muted" style="margin-top:4px">진행자: ' + esc(rec.by || '-') + ' · 참여 ' + ((rec.participants || []).length) + '명</div>' +
-      summaryLines +
-    '</div>';
+  latestEl.innerHTML = '<h4 style="margin:14px 0 6px">최근 빠른분배 결과</h4>' + buildQuickLootRecordHTML(list[0], true);
+}
+
+function renderQuickLootHistory(){
+  const histEl = document.getElementById('quickLootHistory');
+  const badgeEl = document.getElementById('quickLootLogCount');
+  if(!histEl) return;
+  const list = st.quickLootHistory || [];
+  if(badgeEl) badgeEl.textContent = list.length + '건';
+  if(!list.length){
+    histEl.innerHTML = '<div class="muted" style="text-align:center;padding:12px 0">아직 진행된 빠른분배 기록이 없습니다.</div>';
+    return;
+  }
+  histEl.innerHTML = list.slice(0, 30).map(rec => buildQuickLootRecordHTML(rec, canAdmin() || rec.by === nick)).join('');
+}
+
+function renderLootPeopleInto(containerId, countId){
+  const el = document.getElementById(containerId);
+  const cntEl = document.getElementById(countId);
+  if(!el) return;
+  const pool = getLootSelectablePool();
+  el.innerHTML = pool.map(p => {
+    const on = lootSet.some(x => nickKeyNorm(x) === nickKeyNorm(p));
+    return '<button type="button" class="' + (on ? '' : 'secondary') + '" onclick="addPerson(\'' + escAttr(p) + '\')">' + (on ? '✓ ' : '') + esc(p) + '</button>';
   }).join('');
+  if(cntEl) cntEl.textContent = '선택됨 (' + lootSet.length + '명): ' + (lootSet.join(', ') || '없음');
 }
 
-function getWheelPalette(idx){
-  const palette = ['#254b8a','#8a5a14','#1e634c','#6b2d5c','#2c5e8a','#7a431d','#27406e','#4b6b28'];
-  return palette[idx % palette.length];
+function renderLoot(){
+  syncLootSelectionWithPool();
+  const isStaff = canAdmin();
+  const activeLootG = getActiveLootGuildName();
+  const availableGuilds = getAvailableGuilds(st);
+
+  ['lootStaffGuildBoxGame', 'lootStaffGuildBoxQuick'].forEach(boxId => {
+    const box = document.getElementById(boxId);
+    if(box) box.classList.toggle('hide', !isStaff);
+  });
+  ['lootTargetGuildGame', 'lootTargetGuildQuick'].forEach(selId => {
+    const sel = document.getElementById(selId);
+    if(sel && isStaff){
+      sel.innerHTML = availableGuilds.map(g => '<option value="' + esc(g) + '"' + (g === activeLootG ? ' selected' : '') + '>🏰 ' + esc(g) + ' 길드</option>').join('');
+    }
+  });
+  ['lootScopeBadge', 'quickLootScopeBadge'].forEach(badgeId => {
+    const badge = document.getElementById(badgeId);
+    if(badge) badge.textContent = activeLootG + ' 길드원 기준 · 다음 게임에도 유지됨';
+  });
+
+  renderLootPeopleInto('lootPeople', 'lootN');
+  renderLootPeopleInto('quickLootPeople', 'quickLootN');
+  ensureQuickLootRowsInitialized();
+  renderQuickLootResults();
+  renderQuickLootHistory();
+
+  const h = document.getElementById('history');
+  if(h){
+    h.innerHTML = (st.history || []).slice(0, 12).map(x =>
+      '<div class="item"><b>' + esc(x.item) + '</b> → <span class="gold">' + esc(x.winner) + '</span> <small class="muted">(' + esc(x.mode) + ' · ' + esc(x.guild || PRIMARY_GUILD) + ' · ' + esc(x.by) + ')</small></div>'
+    ).join('') || '<p class="muted">분배 이력이 없습니다</p>';
+  }
 }
 
-function drawWheelCanvas(canvas, items, rotationDeg){
-  if(!canvas || !items || !items.length) return;
+function spin(){
+  if(spinBusy) return;
+  const item = (document.getElementById('lootItem').value || '').trim() || '전리품';
+  const participants = [...lootSet];
+  if(participants.length < 2) return toast('2명 이상 선택하세요');
+  spinBusy = true;
+  const winIdx = Math.floor(Math.random() * participants.length);
+  const win = participants[winIdx];
+  const n = participants.length;
+  const arc = 360 / n;
+  const colors = ['#e7bc58','#3b82f6','#10b981','#f43f5e','#8b5cf6','#f97316','#06b6d4','#eab308'];
+  document.getElementById('drawArea').innerHTML =
+    '<div class="wheel-wrap"><div class="wheel-pointer"></div><canvas id="wheelCanvas" class="wheel-canvas" width="280" height="280"></canvas><div class="wheel-center">★</div></div><div id="wheelStatus" class="result">추첨 중...</div>';
+  const canvas = document.getElementById('wheelCanvas');
   const ctx = canvas.getContext('2d');
-  if(!ctx) return;
-  const size = canvas.width;
-  const cx = size / 2;
-  const cy = size / 2;
-  const r = size / 2 - 6;
-  const sliceAngle = (Math.PI * 2) / items.length;
-  ctx.clearRect(0, 0, size, size);
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate((rotationDeg || 0) * Math.PI / 180);
-  for(let i = 0; i < items.length; i++){
-    const start = i * sliceAngle - Math.PI / 2;
-    const end = start + sliceAngle;
+  const cx = 140, cy = 140, r = 134;
+  ctx.clearRect(0, 0, 280, 280);
+  for(let i = 0; i < n; i++){
+    const startAng = (i * arc - 90) * Math.PI / 180;
+    const endAng = ((i + 1) * arc - 90) * Math.PI / 180;
     ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.arc(0, 0, r, start, end);
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, r, startAng, endAng);
     ctx.closePath();
-    ctx.fillStyle = getWheelPalette(i);
+    ctx.fillStyle = colors[i % colors.length];
     ctx.fill();
+    ctx.strokeStyle = '#0b1120';
     ctx.lineWidth = 2;
-    ctx.strokeStyle = '#e7bc58';
     ctx.stroke();
 
     ctx.save();
-    ctx.rotate(start + sliceAngle / 2);
+    ctx.translate(cx, cy);
+    ctx.rotate(((i + 0.5) * arc - 90) * Math.PI / 180);
     ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#ffffff';
-    ctx.font = items.length > 8 ? 'bold 13px sans-serif' : 'bold 15px sans-serif';
-    const label = String(items[i]).slice(0, 10);
-    ctx.fillText(label, r - 14, 0);
+    ctx.fillStyle = '#0b1120';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.fillText(String(participants[i]).slice(0, 10), r - 14, 5);
     ctx.restore();
   }
-  ctx.restore();
-}
-
-async function spin(){
-  if(syncCurrentUserRole(true)) return;
-  if(spinBusy || ladderBusy) return;
-  const participants = getActiveLootParticipants();
-  const itemEl = document.getElementById('lootItem');
-  const item = ((itemEl && itemEl.value) || '').trim() || '전리품';
-  if(!participants.length) return toast('참여자를 1명 이상 선택하세요');
-  spinBusy = true;
-  const area = document.getElementById('drawArea');
-  area.innerHTML = '<div class="wheel-wrap"><div class="wheel-pointer"></div><canvas id="wheelCanvas" class="wheel-canvas" width="280" height="280"></canvas><div class="wheel-center">🎯</div></div><div class="result" id="wheelLiveResult">룰렛 회전 중...</div>';
-  const canvas = document.getElementById('wheelCanvas');
-  drawWheelCanvas(canvas, participants, 0);
-  const winIdx = Math.floor(Math.random() * participants.length);
-  const win = participants[winIdx];
-  const sliceDeg = 360 / participants.length;
-  const centerOfSlice = winIdx * sliceDeg + sliceDeg / 2;
-  const targetMod = (360 - (centerOfSlice % 360)) % 360;
-  const finalDeg = 360 * 6 + targetMod;
+  const targetCenterDeg = (winIdx + 0.5) * arc;
+  const finalDeg = 360 * 6 + (360 - targetCenterDeg);
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
-      if(canvas) canvas.style.transform = 'rotate(' + finalDeg + 'deg)';
+      canvas.style.transform = 'rotate(' + finalDeg + 'deg)';
     });
   });
   setTimeout(async () => {
-    const liveRes = document.getElementById('wheelLiveResult');
-    if(liveRes) liveRes.textContent = '🎉 ' + win + ' 당첨!';
-    st.history.unshift({id:Date.now(), mode:'룰렛', item:item, win:win, by:nick, time:Date.now()});
-    st.history = st.history.slice(0, 60);
+    const stEl = document.getElementById('wheelStatus');
+    if(stEl) stEl.textContent = item + ' → ' + win + ' 획득!';
+    st.history.unshift({id:Date.now(), item:item, winner:win, mode:'룰렛', guild:getActiveLootGuildName(), by:nick});
     await writeState();
     spinBusy = false;
   }, 4300);
 }
 
-function buildLadderData(count){
-  const rungs = [];
+function startLadder(){
+  if(ladderBusy) return;
+  const item = (document.getElementById('lootItem').value || '').trim() || '전리품';
+  const participants = [...lootSet];
+  if(participants.length < 2) return toast('2명 이상 선택하세요');
+  ladderBusy = true;
+  const n = participants.length;
+  const prizes = Array.from({length:n}, (_, i) => i === 0 ? item : '꽝');
+  for(let i = prizes.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [prizes[i], prizes[j]] = [prizes[j], prizes[i]];
+  }
+  const winIdx = prizes.indexOf(item);
+  const winner = participants[winIdx];
+
+  const cols = n;
   const rows = 7;
-  for(let r = 0; r < rows; r++){
-    const yRatio = (r + 1) / (rows + 1);
-    let col = 0;
-    while(col < count - 1){
+  const width = Math.max(360, cols * 105);
+  const height = 270;
+  const topY = 48;
+  const botY = 215;
+  const padX = 52;
+  const gapX = cols > 1 ? (width - padX * 2) / (cols - 1) : 0;
+  const rowStep = (botY - topY) / (rows + 1);
+
+  const rungs = [];
+  for(let r = 1; r <= rows; r++){
+    const y = topY + r * rowStep;
+    let c = 0;
+    while(c < cols - 1){
       if(Math.random() < 0.45){
-        rungs.push({col:col, yRatio:yRatio});
-        col += 2;
+        rungs.push({y:y, c1:c, c2:c + 1, x1:padX + c * gapX, x2:padX + (c + 1) * gapX});
+        c += 2;
       }else{
-        col += 1;
+        c += 1;
       }
     }
   }
-  if(count > 1 && rungs.length === 0){
-    rungs.push({col:0, yRatio:0.5});
-  }
-  return rungs;
-}
 
-function traceLadderPath(count, rungs, startCol){
-  let col = startCol;
-  const pts = [{col:col, yRatio:0}];
-  const sorted = [...rungs].sort((a, b) => a.yRatio - b.yRatio);
-  for(let i = 0; i < sorted.length; i++){
-    const rg = sorted[i];
-    if(rg.col === col){
-      pts.push({col:col, yRatio:rg.yRatio});
-      col = col + 1;
-      pts.push({col:col, yRatio:rg.yRatio});
-    }else if(rg.col === col - 1){
-      pts.push({col:col, yRatio:rg.yRatio});
-      col = col - 1;
-      pts.push({col:col, yRatio:rg.yRatio});
+  const pathPts = [];
+  let curCol = winIdx;
+  let curX = padX + curCol * gapX;
+  let curY = topY;
+  pathPts.push({x:curX, y:curY});
+  for(let r = 1; r <= rows; r++){
+    const y = topY + r * rowStep;
+    pathPts.push({x:curX, y:y});
+    const hit = rungs.find(rg => Math.abs(rg.y - y) < 0.5 && (rg.c1 === curCol || rg.c2 === curCol));
+    if(hit){
+      curCol = hit.c1 === curCol ? hit.c2 : hit.c1;
+      curX = padX + curCol * gapX;
+      pathPts.push({x:curX, y:y});
     }
   }
-  pts.push({col:col, yRatio:1});
-  return {endCol:col, points:pts};
-}
+  pathPts.push({x:curX, y:botY});
 
-function drawLadderBoard(canvas, participants, prizes, rungs, highlight){
-  if(!canvas) return;
+  document.getElementById('drawArea').innerHTML =
+    '<canvas id="ladderCanvas" class="ladderCanvas" width="' + width + '" height="' + height + '"></canvas><div id="ladderStatus" class="result">사다리 타는 중...</div>';
+  const canvas = document.getElementById('ladderCanvas');
   const ctx = canvas.getContext('2d');
-  if(!ctx) return;
-  const n = participants.length;
-  const width = canvas.width;
-  const height = canvas.height;
-  const topY = 54;
-  const botY = height - 54;
-  const spanY = botY - topY;
-  const marginX = 56;
-  const usableW = width - marginX * 2;
-  const stepX = n > 1 ? usableW / (n - 1) : 0;
-  const colX = idx => n === 1 ? width / 2 : marginX + idx * stepX;
 
-  ctx.clearRect(0, 0, width, height);
-  ctx.font = 'bold 13px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-
-  for(let i = 0; i < n; i++){
-    const x = colX(i);
-    ctx.strokeStyle = '#475d82';
+  function drawScene(traceRatio){
+    ctx.clearRect(0, 0, width, height);
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'center';
+    for(let c = 0; c < cols; c++){
+      const x = padX + c * gapX;
+      ctx.fillStyle = '#f3f5fb';
+      ctx.fillText(String(participants[c]).slice(0, 8), x, 24);
+      ctx.strokeStyle = '#475b7d';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(x, topY);
+      ctx.lineTo(x, botY);
+      ctx.stroke();
+      ctx.fillStyle = prizes[c] === item ? '#ffd66e' : '#9cabc4';
+      ctx.fillText(String(prizes[c]).slice(0, 10), x, 244);
+    }
+    ctx.strokeStyle = '#64748b';
     ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(x, topY);
-    ctx.lineTo(x, botY);
-    ctx.stroke();
+    rungs.forEach(rg => {
+      ctx.beginPath();
+      ctx.moveTo(rg.x1, rg.y);
+      ctx.lineTo(rg.x2, rg.y);
+      ctx.stroke();
+    });
 
-    ctx.fillStyle = '#e6edf8';
-    ctx.fillText(String(participants[i]).slice(0, 8), x, 24);
-
-    const isWinPrize = prizes[i] === '당첨';
-    ctx.fillStyle = isWinPrize ? '#ffd66e' : '#94a3b8';
-    ctx.fillText(prizes[i], x, height - 22);
+    if(traceRatio > 0 && pathPts.length > 1){
+      let totalLen = 0;
+      const segLens = [];
+      for(let i = 0; i < pathPts.length - 1; i++){
+        const dx = pathPts[i + 1].x - pathPts[i].x;
+        const dy = pathPts[i + 1].y - pathPts[i].y;
+        const len = Math.hypot(dx, dy);
+        segLens.push(len);
+        totalLen += len;
+      }
+      let targetLen = totalLen * traceRatio;
+      ctx.strokeStyle = '#ffd66e';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(pathPts[0].x, pathPts[0].y);
+      for(let i = 0; i < segLens.length; i++){
+        const a = pathPts[i], b = pathPts[i + 1];
+        if(targetLen >= segLens[i]){
+          ctx.lineTo(b.x, b.y);
+          targetLen -= segLens[i];
+        }else{
+          const t = segLens[i] > 0 ? targetLen / segLens[i] : 0;
+          ctx.lineTo(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+          break;
+        }
+      }
+      ctx.stroke();
+    }
   }
 
-  ctx.strokeStyle = '#64748b';
-  ctx.lineWidth = 3;
-  rungs.forEach(rg => {
-    const x1 = colX(rg.col);
-    const x2 = colX(rg.col + 1);
-    const y = topY + rg.yRatio * spanY;
-    ctx.beginPath();
-    ctx.moveTo(x1, y);
-    ctx.lineTo(x2, y);
-    ctx.stroke();
+  drawScene(0);
+  const startT = performance.now();
+  const dur = 2200;
+  function step(nowT){
+    const p = Math.min(1, (nowT - startT) / dur);
+    drawScene(p);
+    if(p < 1){
+      requestAnimationFrame(step);
+    }else{
+      const stEl = document.getElementById('ladderStatus');
+      if(stEl) stEl.textContent = item + ' → ' + winner + ' 획득!';
+      st.history.unshift({id:Date.now(), item:item, winner:winner, mode:'사다리', guild:getActiveLootGuildName(), by:nick});
+      writeState().finally(() => { ladderBusy = false; });
+    }
+  }
+  requestAnimationFrame(step);
+}
+
+async function deleteMemberRecord(targetNick, actionTs){
+  if(!targetNick || isOwnerUser(targetNick)) return;
+  const cleanName = String(targetNick).trim();
+  const tKey = nickKeyNorm(cleanName);
+  const delAt = markMemberRemoved(cleanName, st, actionTs || nextMonoTs());
+
+  st.guildLeaders = st.guildLeaders || {};
+  Object.keys(st.guildLeaders).forEach(gKey => {
+    if(nickKeyNorm(st.guildLeaders[gKey]) === tKey) delete st.guildLeaders[gKey];
   });
 
-  if(highlight && highlight.points && highlight.points.length > 1){
-    ctx.strokeStyle = '#ffd66e';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    highlight.points.forEach((pt, idx) => {
-      const px = colX(pt.col);
-      const py = topY + pt.yRatio * spanY;
-      if(idx === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    });
-    ctx.stroke();
-
-    const lastPt = highlight.points[highlight.points.length - 1];
-    ctx.fillStyle = '#ffd66e';
-    ctx.beginPath();
-    ctx.arc(colX(lastPt.col), topY + lastPt.yRatio * spanY, 7, 0, Math.PI * 2);
-    ctx.fill();
+  purgeDeletedMemberFromState(cleanName, st);
+  st.removedMembers[cleanName] = delAt;
+  if(tKey) st.removedMembers[tKey] = delAt;
+  lootSet = lootSet.filter(p => nickKeyNorm(p) !== tKey);
+  raidSet = raidSet.filter(p => nickKeyNorm(p) !== tKey);
+  if(st.lastSeen && st.lastSeen[cleanName]) delete st.lastSeen[cleanName];
+  if(nick && nickKeyNorm(nick) === tKey){
+    forceLogoutRemovedMember(nick, '길드원 목록에서 삭제되어 로그인 화면으로 복귀했습니다.');
+    return;
   }
-}
-
-async function startLadder(){
-  if(syncCurrentUserRole(true)) return;
-  if(spinBusy || ladderBusy) return;
-  const participants = getActiveLootParticipants();
-  const itemEl = document.getElementById('lootItem');
-  const item = ((itemEl && itemEl.value) || '').trim() || '전리품';
-  if(participants.length < 2) return toast('사다리타기는 2명 이상 선택하세요');
-  ladderBusy = true;
-  const n = participants.length;
-  const winSlot = Math.floor(Math.random() * n);
-  const prizes = Array.from({length: n}, (_, idx) => idx === winSlot ? '당첨' : '꽝');
-  const rungs = buildLadderData(n);
-  const startCol = Math.floor(Math.random() * n);
-  const traced = traceLadderPath(n, rungs, startCol);
-  const winnerName = participants[traced.endCol];
-
-  const area = document.getElementById('drawArea');
-  area.innerHTML = '<canvas id="ladderCanvas" class="ladderCanvas" width="640" height="320"></canvas><div class="result" id="ladderLiveResult">사다리 타는 중...</div>';
-  const canvas = document.getElementById('ladderCanvas');
-  drawLadderBoard(canvas, participants, prizes, rungs, null);
-
-  let step = 1;
-  const totalPts = traced.points.length;
-  const timer = setInterval(async () => {
-    if(step <= totalPts){
-      drawLadderBoard(canvas, participants, prizes, rungs, {points: traced.points.slice(0, step)});
-      step += 1;
-    }else{
-      clearInterval(timer);
-      const liveRes = document.getElementById('ladderLiveResult');
-      if(liveRes) liveRes.textContent = '🪜 ' + winnerName + ' 당첨!';
-      st.history.unshift({id:Date.now(), mode:'사다리', item:item, win:winnerName, by:nick, time:Date.now()});
-      st.history = st.history.slice(0, 60);
-      await writeState();
-      ladderBusy = false;
-    }
-  }, 220);
-}
-
-async function deleteMemberRecord(targetNick, ts){
-  if(!targetNick || isOwnerUser(targetNick)) return;
-  const delTs = markMemberRemoved(targetNick, st, ts);
-  purgeDeletedMemberFromState(targetNick, st);
-  st.admins = (st.admins || []).filter(a => nickKeyNorm(a) !== nickKeyNorm(targetNick));
-  if(st.adminPws){
-    Object.keys(st.adminPws).forEach(k => {
-      if(nickKeyNorm(k) === nickKeyNorm(targetNick)) delete st.adminPws[k];
-    });
-  }
-  if(st.memberPws){
-    Object.keys(st.memberPws).forEach(k => {
-      if(nickKeyNorm(k) === nickKeyNorm(targetNick)) delete st.memberPws[k];
-    });
-  }
-  st.revokedOperators = st.revokedOperators || {};
-  st.revokedOperators[targetNick] = Math.max(Number(st.revokedOperators[targetNick] || 0), delTs);
-  st.passwordResetAt = st.passwordResetAt || {};
-  st.passwordResetAt[targetNick] = Math.max(Number(st.passwordResetAt[targetNick] || 0), delTs);
-  lootSet = (lootSet || []).filter(p => nickKeyNorm(p) !== nickKeyNorm(targetNick));
-  raidSet = (raidSet || []).filter(p => nickKeyNorm(p) !== nickKeyNorm(targetNick));
-}
-
-async function delMember(m){
-  if(!(await verifyAdminAction())) return toast('고유관리자 또는 운영자만 삭제할 수 있습니다');
-  if(isOwnerUser(m)) return toast('고유관리자 계정은 삭제할 수 없습니다');
-  if(db) await pullAndMergeServerState();
-  if(!confirm(m + ' 님을 길드원 목록에서 삭제할까요? (삭제된 닉네임은 재로그인하기 전까지 목록에 다시 나타나지 않습니다)')) return;
-  const now = nextMonoTs();
-  await deleteMemberRecord(m, now);
   try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
-  render();
-  await pushStateToServer(null, {nick:m, removedAt:now});
-  toast(m + ' 님이 삭제되었습니다');
+  if(db) await pushStateToServer(null, {nick:cleanName, removedAt:delAt});
 }
 
-async function banUser(m){
-  if(!(await verifyAdminAction())) return toast('고유관리자 또는 운영자만 벤할 수 있습니다');
-  if(m === nick) return toast('본인은 벤할 수 없습니다');
-  if(isOwnerUser(m)) return toast('고유관리자는 벤할 수 없습니다');
-  if(db) await pullAndMergeServerState();
-  const targetIp = normalizeIp((st.memberIps || {})[m] || '');
-  const reason = (prompt(m + ' 님을 벤하고 최근 접속 IP(' + (targetIp || 'IP 미기록') + ')를 차단할까요? 사유 (선택):', '') || '').trim();
-  if(!confirm(m + ' 님을 벤 처리할까요?\n• 길드원 목록에서 즉시 삭제됩니다.\n• 최근 접속 IP가 차단되며 해당 브라우저 접근이 즉시 차단됩니다.')) return;
+async function kick(target){
+  if(!(await verifyAdminAction())) return toast('고유관리자 또는 운영자 권한이 필요합니다');
+  if(isOwnerUser(target)) return toast('고유관리자 계정은 삭제할 수 없습니다');
+  if(role === 'operator' && isUserActiveOperator(target)) return toast('운영자 계정은 고유관리자만 삭제할 수 있습니다');
+  if(!confirm(target + ' 님을 길드원 목록에서 삭제할까요?')) return;
+  await deleteMemberRecord(target, nextMonoTs());
+  if(!nick) return;
+  render();
+  toast(target + ' 님이 길드원 목록에서 삭제되었습니다');
+}
+
+async function banMember(target){
+  if(!(await verifyAdminAction())) return toast('고유관리자 또는 운영자 권한이 필요합니다');
+  if(isOwnerUser(target)) return toast('고유관리자 계정은 벤할 수 없습니다');
+  if(role === 'operator' && isUserActiveOperator(target)) return toast('운영자 계정은 고유관리자만 벤할 수 있습니다');
+  const ip = normalizeIp((st.memberIps || {})[target] || '');
+  const reason = (prompt(target + ' 님 벤 사유 (선택):', '') || '').trim();
+  if(!confirm(target + ' 님을 벤 처리할까요?' + (ip ? ('\n차단 IP: ' + ip) : ''))) return;
   const now = nextMonoTs();
-  if(targetIp){
+  if(ip){
     st.bannedIps = st.bannedIps || {};
-    st.bannedIps[targetIp] = {active:true, reason:reason || '운영진 벤 조치', targetNick:m, by:nick, bannedAt:now};
+    st.bannedIps[ip] = {
+      active:true,
+      reason:reason || '악성 행위 차단',
+      targetNick:target,
+      by:nick,
+      bannedAt:now
+    };
   }
-  await deleteMemberRecord(m, now);
-  try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
-  render();
-  await pushStateToServer(null, {nick:m, removedAt:now});
+  await deleteMemberRecord(target, now);
+  if(!nick) return;
   updateBanListButtonBadge();
-  toast(m + ' 님 벤 완료' + (targetIp ? ' (IP ' + targetIp + ' 차단)' : ''));
+  render();
+  toast(target + ' 님 벤 완료' + (ip ? (' (IP ' + ip + ' 차단)') : ''));
 }
 
 async function banIpByInput(){
-  if(!(await verifyAdminAction())) return toast('고유관리자 또는 운영자만 IP를 벤할 수 있습니다');
+  if(!(await verifyAdminAction())) return toast('고유관리자 또는 운영자 권한이 필요합니다');
   const inp = document.getElementById('banIpInput');
   const ip = normalizeIp(inp && inp.value);
-  if(!ip) return toast('차단할 IP를 입력하세요');
+  if(!ip) return toast('차단할 IP 주소를 입력하세요');
   if(myClientIp && normalizeIp(myClientIp) === ip) return toast('본인 현재 IP는 차단할 수 없습니다');
-  const reason = (prompt(ip + ' IP 차단 사유 (선택):', '') || '').trim();
+  const reason = (prompt('IP ' + ip + ' 차단 사유 (선택):', '') || '').trim();
   const now = nextMonoTs();
   st.bannedIps = st.bannedIps || {};
-  st.bannedIps[ip] = {active:true, reason:reason || '직접 IP 차단', targetNick:'', by:nick, bannedAt:now};
+  st.bannedIps[ip] = {
+    active:true,
+    reason:reason || '직접 IP 차단',
+    targetNick:'',
+    by:nick,
+    bannedAt:now
+  };
   if(inp) inp.value = '';
   await writeState();
   updateBanListButtonBadge();
-  renderBanListModal();
-  toast(ip + ' IP가 차단되었습니다');
+  render();
+  toast('IP ' + ip + ' 차단 완료');
 }
 
 async function unbanIp(ip){
-  if(!canViewBanList() && !(await verifyAdminAction())) return toast('권한이 필요합니다');
+  if(!canViewBanList()) return toast('고유관리자만 벤을 해제할 수 있습니다');
   if(db) await pullAndMergeServerState();
   const norm = normalizeIp(ip);
   if(!norm || !(st.bannedIps || {})[norm]) return;
   const now = nextMonoTs();
-  st.bannedIps[norm] = Object.assign({}, st.bannedIps[norm], {active:false, unbannedAt:now, unbannedBy:nick || '고유관리자'});
+  st.bannedIps[norm] = Object.assign({}, st.bannedIps[norm], {
+    active:false,
+    unbannedAt:now,
+    unbannedBy:nick || '고유관리자'
+  });
+  if(normalizeIp(myClientIp) === norm){
+    clearSavedBrowserBanInfo();
+    browserBannedActive = false;
+    const blockScreen = document.getElementById('bannedBlockScreen');
+    if(blockScreen) blockScreen.classList.add('hide');
+  }
   try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
   if(db) await pushStateToServer();
   updateBanListButtonBadge();
@@ -5368,117 +5434,151 @@ async function unbanIp(ip){
   if(activeBanDetailIp === norm) openBanDetailModal(norm);
   if(nick) render();
   renderMarketBoard();
-  toast(norm + ' IP 차단이 해제되었습니다');
+  toast('IP ' + norm + ' 벤이 해제되었습니다');
 }
 
-async function toggleAdmin(m){
-  if(role !== 'owner') return toast('하위 운영자 지정·해제는 고유관리자만 가능합니다');
-  if(isOwnerUser(m)) return toast('고유관리자는 기본 포함됩니다');
+async function grantOperator(target){
+  if(role !== 'owner') return toast('하위 운영자 지정은 고유관리자만 가능합니다');
+  if(isOwnerUser(target)) return toast('이미 고유관리자입니다');
   if(db) await pullAndMergeServerState();
+  const pw = prompt(target + ' 님에게 부여할 운영자 비밀번호를 입력하세요 (4자 이상)');
+  if(!pw || pw.length < 4) return toast('운영자 비밀번호는 4자 이상 입력하세요');
+  const now = nextMonoTs();
   st.admins = st.admins || [];
+  if(!st.admins.includes(target)) st.admins.push(target);
   st.adminPws = st.adminPws || {};
+  st.adminPws[target] = pw;
   st.revokedOperators = st.revokedOperators || {};
+  if(st.revokedOperators[target]) delete st.revokedOperators[target];
   st.operatorGrantedAt = st.operatorGrantedAt || {};
-  const idx = st.admins.indexOf(m);
-  if(idx >= 0){
-    if(!confirm(m + ' 님의 운영자 권한을 해제할까요? (해제 시 해당 계정은 자동 로그아웃됩니다)')) return;
-    const revTs = nextMonoTs();
-    st.admins.splice(idx, 1);
-    delete st.adminPws[m];
-    st.revokedOperators[m] = revTs;
-    try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
-    render();
-    await pushStateToServer();
-    toast(m + ' 님의 운영자 권한이 해제되었습니다');
-  }else{
-    const pw = prompt(m + ' 님에게 부여할 운영자 비밀번호를 입력하세요 (4자 이상)');
-    if(!pw || pw.trim().length < 4) return toast('4자 이상의 운영자 비밀번호를 입력하세요');
-    const grTs = nextMonoTs();
-    st.admins.push(m);
-    st.adminPws[m] = pw.trim();
-    st.operatorGrantedAt[m] = grTs;
-    if(st.revokedOperators[m] >= grTs) st.revokedOperators[m] = grTs - 1;
-    try{localStorage.setItem(cacheKey(), JSON.stringify(st));}catch(_){}
-    render();
-    await pushStateToServer();
-    toast(m + ' 님이 운영자로 지정되었습니다');
-  }
+  st.operatorGrantedAt[target] = now;
+  ensureMemberRegistered(target, st.guildMembership[target] || selectedGuild || PRIMARY_GUILD, false);
+  await writeState();
+  render();
+  toast(target + ' 님에게 운영자 권한이 부여되었습니다');
 }
 
-async function resetMemberPw(m){
-  if(!(await verifyAdminAction())) return toast('고유관리자 또는 운영자만 비밀번호를 초기화할 수 있습니다');
-  if(isOwnerUser(m)) return toast('고유관리자 비밀번호는 초기화할 수 없습니다');
-  if(!confirm(m + ' 님의 개인 비밀번호를 초기화할까요? (초기화 후 재접속 시 새 비밀번호를 설정하게 됩니다)')) return;
-  st.memberPws = st.memberPws || {};
-  st.passwordResetAt = st.passwordResetAt || {};
-  delete st.memberPws[m];
-  st.passwordResetAt[m] = nextMonoTs();
+async function revokeOperator(target){
+  if(role !== 'owner') return toast('운영자 권한 해제는 고유관리자만 가능합니다');
+  if(isOwnerUser(target)) return toast('고유관리자 권한은 해제할 수 없습니다');
+  if(!confirm(target + ' 님의 운영자 권한을 해제할까요?')) return;
+  if(db) await pullAndMergeServerState();
+  const now = nextMonoTs();
+  st.admins = (st.admins || []).filter(a => a !== target);
+  if(st.adminPws && st.adminPws[target]) delete st.adminPws[target];
+  st.revokedOperators = st.revokedOperators || {};
+  st.revokedOperators[target] = now;
+  if(st.operatorGrantedAt && st.operatorGrantedAt[target]) delete st.operatorGrantedAt[target];
   await writeState();
-  toast(m + ' 님의 개인 비밀번호가 초기화되었습니다');
+  render();
+  toast(target + ' 님의 운영자 권한이 해제되었습니다');
+}
+
+async function resetMemberPassword(target){
+  if(role !== 'owner') return toast('회원 비밀번호 초기화는 고유관리자만 가능합니다');
+  if(isOwnerUser(target)) return toast('고유관리자 계정은 초기화할 수 없습니다');
+  if(!confirm(target + ' 님의 개인 비밀번호를 초기화할까요?')) return;
+  if(db) await pullAndMergeServerState();
+  const now = nextMonoTs();
+  st.memberPws = st.memberPws || {};
+  if(st.memberPws[target]) delete st.memberPws[target];
+  st.passwordResetAt = st.passwordResetAt || {};
+  st.passwordResetAt[target] = now;
+  await writeState();
+  render();
+  toast(target + ' 님의 비밀번호가 초기화되었습니다');
+}
+
+async function toggleRaid(u){
+  if(syncCurrentUserRole(true)) return;
+  if(raidSet.includes(u)) raidSet = raidSet.filter(x => x !== u);
+  else raidSet.push(u);
+  render();
 }
 
 function askNotify(){
   if(!('Notification' in window)) return toast('이 브라우저는 알림을 지원하지 않습니다');
-  Notification.requestPermission().then(p => toast(p === 'granted' ? '알림이 켜졌습니다' : '알림 권한이 거부되었습니다'));
+  Notification.requestPermission().then(p => toast(p === 'granted' ? '알림이 켜졌습니다' : '알림이 허용되지 않았습니다'));
 }
 
 function notifyAll(t, b){
-  try{
-    if('Notification' in window && Notification.permission === 'granted'){
-      new Notification('M일랜픽 공지: ' + t, {body:b});
-    }
-  }catch(_){}
+  if('Notification' in window && Notification.permission === 'granted'){
+    try{new Notification(t, {body:b});}catch(_){}
+  }
 }
 
-function getSortedGuildMembersForDisplay(targetGuild){
-  const onlineNow = getOnlineMembers();
-  const onlineSet = new Set(onlineNow.map(n => nickKeyNorm(n)));
-  const rawList = getScopedMembers(targetGuild);
+function renderGuildJoinCodeSection(){
+  const panel = document.getElementById('guildJoinCodePanel');
+  const body = document.getElementById('guildJoinCodeBody');
+  if(!panel || !body || !nick) return;
 
-  return [...rawList].sort((a, b) => {
-    const aIsOwner = isOwnerUser(a) ? 1 : 0;
-    const bIsOwner = isOwnerUser(b) ? 1 : 0;
-    if(aIsOwner !== bIsOwner) return bIsOwner - aIsOwner;
+  const isStaff = canAdmin();
+  const leaderGuilds = getUserLeaderGuilds(nick);
+  const targetGuilds = isStaff
+    ? getAvailableGuilds(st)
+    : leaderGuilds;
 
-    const aLeader = isGuildLeaderOfGuild(a, targetGuild) ? 1 : 0;
-    const bLeader = isGuildLeaderOfGuild(b, targetGuild) ? 1 : 0;
-    if(aLeader !== bLeader) return bLeader - aLeader;
+  if(!isStaff && !leaderGuilds.length){
+    panel.classList.add('hide');
+    return;
+  }
 
-    const aOp = isUserActiveOperator(a) ? 1 : 0;
-    const bOp = isUserActiveOperator(b) ? 1 : 0;
-    if(aOp !== bOp) return bOp - aOp;
+  panel.classList.remove('hide');
+  body.innerHTML = targetGuilds.map(gName => {
+    const code = getGuildJoinCode(gName);
+    const leaderNick = getGuildLeaderNick(gName);
+    const alreadyIssuedByLeader = hasLeaderAlreadyIssuedCode(gName);
+    const canLeaderIssueOnce = !isStaff && isGuildLeaderOfGuild(nick, gName) && !alreadyIssuedByLeader;
 
-    const aOn = onlineSet.has(nickKeyNorm(a)) ? 1 : 0;
-    const bOn = onlineSet.has(nickKeyNorm(b)) ? 1 : 0;
-    if(aOn !== bOn) return bOn - aOn;
+    let actionBtns = '';
+    if(isStaff){
+      actionBtns =
+        '<button type="button" class="' + (code ? 'secondary' : 'green') + '" onclick="issueOrReissueJoinCode(\'' + escAttr(gName) + '\', ' + (code ? 'true' : 'false') + ')">' +
+          (code ? '🔄 코드 재발급' : '🔑 가입코드 발급') +
+        '</button>';
+    }else if(canLeaderIssueOnce){
+      actionBtns =
+        '<button type="button" class="green" onclick="issueOrReissueJoinCode(\'' + escAttr(gName) + '\', false)">🔑 최초 가입코드 발급</button>';
+    }else if(isGuildLeaderOfGuild(nick, gName)){
+      actionBtns = '<span class="muted">최초 발급 완료 (재발급은 고유관리자·운영자 전용)</span>';
+    }
 
-    const aSeen = Number((st.lastSeen || {})[a] || 0);
-    const bSeen = Number((st.lastSeen || {})[b] || 0);
-    if(aSeen !== bSeen) return bSeen - aSeen;
-
-    return String(a).localeCompare(String(b), 'ko');
-  });
+    return '<div class="code-box">' +
+      '<div class="row" style="justify-content:space-between">' +
+        '<div>' +
+          '<div style="font-size:15px;font-weight:800;color:#ffd66e">🏰 ' + esc(gName) + ' 길드</div>' +
+          '<div class="muted" style="margin-top:2px">길드장: <b>' + esc(leaderNick || '미지정') + '</b></div>' +
+        '</div>' +
+        '<div>' + actionBtns + '</div>' +
+      '</div>' +
+      '<div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
+        '<span class="muted">가입코드:</span>' +
+        (code ? '<span class="code-digits">' + esc(code) + '</span>' : '<span class="muted">아직 발급되지 않음</span>') +
+      '</div>' +
+    '</div>';
+  }).join('');
 }
 
 function render(){
   if(checkAndBlockBannedBrowser()) return;
-  const activeNick = resolveActiveNick();
-  if(activeNick && !nick) nick = activeNick;
-  if(!nick){
-    updateHubHeaderStatus();
-    renderGuildOptions(selectedGuild);
-    renderMarketBoard();
+  updateHubHeaderStatus();
+  renderBanListModal();
+  if(!nick) return;
+  if(shouldForceLogoutMember()){
+    forceLogoutRemovedMember(nick, '길드원 목록에서 삭제되어 로그인 화면으로 복귀했습니다.');
+    return;
+  }
+  const deletedGuildName = shouldLogoutDueToGuildDeletion();
+  if(deletedGuildName){
+    forceLogoutDeletedGuildUser(deletedGuildName, "'" + deletedGuildName + "' 길드가 삭제되어 즉시 로그아웃되었습니다.");
     return;
   }
   if(syncCurrentUserRole(true)) return;
-  ensureDefaultBosses();
-  renderGuildOptions(selectedGuild);
-  updateHubHeaderStatus();
 
+  ensureDefaultBosses();
+  const isStaff = canAdmin();
   const displayGuild = role === 'owner' ? OWNER_GUILD : (normalizeGuildName(selectedGuild) || PRIMARY_GUILD);
   selectedGuild = displayGuild;
-  const gTitle = document.getElementById('guildTitle');
-  if(gTitle) gTitle.textContent = 'M일랜픽 · 실시간 길드 시스템';
   const gAff = document.getElementById('guildAffiliation');
   if(gAff) gAff.textContent = '소속 : ' + displayGuild;
   const myNickEl = document.getElementById('myNick');
@@ -5489,418 +5589,339 @@ function render(){
   const dateEl = document.getElementById('date');
   if(dateEl) dateEl.textContent = new Date().toLocaleDateString('ko-KR', {weekday:'long', year:'numeric', month:'long', day:'numeric'});
 
-  const onlineNow = getOnlineMembers();
-  const onlineSet = new Set(onlineNow.map(n => nickKeyNorm(n)));
-  const scopedMembers = getSortedGuildMembersForDisplay(selectedGuild);
+  const scopedMembers = role === 'owner'
+    ? [...new Set([...(st.members || []), ...(st.owner ? [st.owner] : []), ...(nick ? [nick] : [])])].filter(m => {
+        if(!m) return false;
+        if(isOwnerUser(m) || m === nick) return true;
+        if(isMemberRemovedOrKicked(m, st, 0, false)) return false;
+        const gLabel = getEffectiveGuildLabel(m, PRIMARY_GUILD);
+        return gLabel !== '삭제된 길드';
+      })
+    : getScopedMembers(selectedGuild);
+
+  const onlineMembers = getOnlineMembers();
+  const onlineSet = new Set(onlineMembers);
+
+  const sortedScopedMembers = [...scopedMembers].sort((a, b) => {
+    const aOn = onlineSet.has(a) ? 1 : 0;
+    const bOn = onlineSet.has(b) ? 1 : 0;
+    if(aOn !== bOn) return bOn - aOn;
+    const aLeader = getUserLeaderGuilds(a).length > 0 ? 1 : 0;
+    const bLeader = getUserLeaderGuilds(b).length > 0 ? 1 : 0;
+    if(aLeader !== bLeader) return bLeader - aLeader;
+    return String(a).localeCompare(String(b), 'ko');
+  });
+
   const countEl = document.getElementById('count');
   if(countEl) countEl.textContent = scopedMembers.length + '명';
   const onlineCountEl = document.getElementById('onlineCount');
-  if(onlineCountEl) onlineCountEl.textContent = onlineNow.length + '명 접속';
-
+  if(onlineCountEl) onlineCountEl.textContent = onlineMembers.length + '명 접속중';
   const onlineListEl = document.getElementById('onlineList');
   if(onlineListEl){
-    onlineListEl.innerHTML = onlineNow.map(m => {
-      const mIsOwner = isOwnerUser(m);
-      const mLeaderGuilds = getUserLeaderGuilds(m);
-      const badge = mIsOwner ? ' 👑' : (mLeaderGuilds.length ? ' 🏅' : (isUserActiveOperator(m) ? ' 🛡' : ''));
-      return '<span class="online-chip">● ' + esc(m) + badge + '</span>';
-    }).join('') || '<span class="muted">현재 접속 중인 인원이 없습니다</span>';
+    onlineListEl.innerHTML = onlineMembers.length
+      ? onlineMembers.map(u => {
+          const gLabel = getEffectiveGuildLabel(u, selectedGuild);
+          const isLeader = getUserLeaderGuilds(u).length > 0;
+          return '<span class="online-chip">● ' + esc(u) + (isLeader ? ' 🏅길드장' : '') + (role === 'owner' ? ' (' + esc(gLabel) + ')' : '') + '</span>';
+        }).join('')
+      : '<span class="muted">현재 접속 중인 인원이 없습니다</span>';
   }
 
-  const admin = canAdmin();
-  const bossAdminPanel = document.getElementById('bossAdminPanel');
-  if(bossAdminPanel) bossAdminPanel.classList.toggle('hide', !admin);
-  const adminNoticeForm = document.getElementById('adminNoticeForm');
-  if(adminNoticeForm) adminNoticeForm.classList.toggle('hide', !admin);
-  const banDirectBox = document.getElementById('banDirectBox');
-  if(banDirectBox) banDirectBox.classList.toggle('hide', !admin);
+  ['bossAdminPanel', 'adminNoticeForm', 'banDirectBox', 'inquiryStaffPanel'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.classList.toggle('hide', !isStaff);
+  });
   const guildReqPanel = document.getElementById('guildRequestManagePanel');
   if(guildReqPanel) guildReqPanel.classList.toggle('hide', role !== 'owner');
-  const inquiryStaffPanel = document.getElementById('inquiryStaffPanel');
-  if(inquiryStaffPanel) inquiryStaffPanel.classList.toggle('hide', !admin);
 
-  const leaderGuildsForMe = getUserLeaderGuilds(nick);
-  const canManageJoinCode = admin || leaderGuildsForMe.length > 0;
-  const joinCodePanel = document.getElementById('guildJoinCodePanel');
-  if(joinCodePanel){
-    joinCodePanel.classList.toggle('hide', !canManageJoinCode);
-    if(canManageJoinCode){
-      const targetCodeGuilds = admin
-        ? getAvailableGuilds(st)
-        : leaderGuildsForMe;
-      const codeBody = document.getElementById('guildJoinCodeBody');
-      if(codeBody){
-        codeBody.innerHTML = targetCodeGuilds.map(gName => {
-          const curCode = getGuildJoinCode(gName);
-          const alreadyIssuedByLeader = hasLeaderAlreadyIssuedCode(gName);
-          const canIssueNew = admin || (!alreadyIssuedByLeader);
-          return '<div class="code-box">' +
-            '<div class="row" style="justify-content:space-between">' +
-              '<div><b>🏰 ' + esc(gName) + ' 길드 가입코드</b></div>' +
-              '<span class="code-digits">' + (curCode ? esc(curCode) : '미발급') + '</span>' +
-            '</div>' +
-            '<div class="row" style="justify-content:flex-end;margin-top:8px">' +
-              (canIssueNew
-                ? '<button type="button" class="green" style="padding:7px 11px;font-size:12px" onclick="issueOrReissueJoinCode(\'' + escAttr(gName) + '\', false)">🎲 랜덤 6자리 발급</button>'
-                : '<span class="muted">길드장 최초 1회 발급 완료</span>') +
-              (admin
-                ? '<button type="button" class="secondary" style="padding:7px 11px;font-size:12px" onclick="issueOrReissueJoinCode(\'' + escAttr(gName) + '\', true)">🔁 코드 재발급</button>'
-                : '') +
-            '</div>' +
-          '</div>';
-        }).join('');
-      }
-    }
-  }
+  renderGuildJoinCodeSection();
 
-  const inqList = st.inquiries || [];
-  const inqBadge = document.getElementById('inquiryCountBadge');
-  if(inqBadge) inqBadge.textContent = inqList.length + '건';
-  const inqManageEl = document.getElementById('inquiryManageList');
-  if(inqManageEl && admin){
-    inqManageEl.innerHTML = inqList.map(q => {
-      const badge = q.type === '신고하기'
-        ? '<span class="badge-report">🚨 신고하기</span>'
-        : '<span class="badge-req">💡 건의하기</span>';
-      const doneBadge = q.done ? '<span class="badge-done">처리완료</span>' : '<span class="pill">접수됨</span>';
-      return '<div class="item">' +
-        '<div class="row" style="justify-content:space-between">' +
-          '<div>' + badge + ' ' + doneBadge + ' <b style="margin-left:4px">' + esc(q.title) + '</b></div>' +
-          '<span class="muted">' + esc(q.author || '게스트') + ' · ' + formatMonthDayTime(q.time) + '</span>' +
-        '</div>' +
-        '<p style="white-space:pre-wrap;margin:8px 0;font-size:14px">' + esc(q.body) + '</p>' +
-        '<div class="row" style="justify-content:flex-end">' +
-          '<button type="button" class="secondary" style="padding:6px 10px;font-size:12px" onclick="toggleInquiryDone(' + q.id + ')">' + (q.done ? '미처리로 변경' : '처리완료') + '</button>' +
-          '<button type="button" class="red" style="padding:6px 10px;font-size:12px" onclick="delInquiry(' + q.id + ')">삭제</button>' +
-        '</div>' +
-      '</div>';
-    }).join('') || '<div class="muted" style="text-align:center;padding:12px">접수된 문의가 없습니다.</div>';
-  }
-
-  const topNotice = (st.notices || [])[0];
-  const latestNoticeEl = document.getElementById('latestNotice');
-  if(latestNoticeEl){
-    latestNoticeEl.innerHTML = topNotice
-      ? '<div class="notice"><b>' + esc(topNotice.title) + '</b><p style="white-space:pre-wrap;margin:6px 0">' + esc(topNotice.body) + '</p><small class="muted">' + esc(topNotice.author) + ' · ' + esc(topNotice.authorRole || '') + '</small></div>'
+  const ln = document.getElementById('latestNotice');
+  if(ln){
+    const topNotice = (st.notices || [])[0];
+    ln.innerHTML = topNotice
+      ? '<div class="notice"><b>' + esc(topNotice.title) + '</b><p style="margin:6px 0 0">' + esc(topNotice.body) + '</p><small class="muted">' + esc(topNotice.author) + ' (' + esc(topNotice.authorRole || '') + ')</small></div>'
       : '<p class="muted">등록된 공지가 없습니다</p>';
   }
 
-  const bosses = st.bosses || [];
-  const homeBossesEl = document.getElementById('homeBosses');
-  if(homeBossesEl){
-    homeBossesEl.innerHTML = bosses.map(b => {
-      const pList = participantsFromMeta(getNormalizedParticipantMeta(b));
-      const pText = pList.length ? ' (참여 ' + pList.length + '명: ' + pList.map(esc).join(', ') + ')' : '';
-      return '<div class="item"><b>👹 ' + esc(b.name) + '</b> : <span class="gold" id="htm' + b.id + '">' + timeleft(b) + '</span><span class="muted">' + pText + '</span></div>';
-    }).join('');
+  const hb = document.getElementById('homeBosses');
+  if(hb){
+    hb.innerHTML = (st.bosses || []).map(b =>
+      '<div class="item"><b>👹 ' + esc(b.name) + '</b> <span class="gold" id="htm' + b.id + '">' + timeleft(b) + '</span></div>'
+    ).join('') || '<p class="muted">보스가 없습니다</p>';
   }
+
+  const rc = document.getElementById('raidCheck');
+  if(rc){
+    rc.innerHTML = scopedMembers.map(u =>
+      '<button type="button" class="' + (raidSet.includes(u) ? '' : 'secondary') + '" onclick="toggleRaid(\'' + escAttr(u) + '\')">' + (raidSet.includes(u) ? '✓ ' : '') + esc(u) + '</button>'
+    ).join('') || '<span class="muted">등록된 길드원이 없습니다</span>';
+  }
+  const rt = document.getElementById('raidTotal');
+  if(rt) rt.textContent = '참여 ' + raidSet.length + ' / ' + scopedMembers.length + '명 (' + (raidSet.join(', ') || '없음') + ')';
+
   const bossesEl = document.getElementById('bosses');
-  if(bossesEl) bossesEl.innerHTML = bosses.map(bossHTML).join('');
+  if(bossesEl) bossesEl.innerHTML = (st.bosses || []).map(bossHTML).join('');
 
-  const bLogs = st.bossLogs || [];
-  const bossLogCountEl = document.getElementById('bossLogCount');
-  if(bossLogCountEl) bossLogCountEl.textContent = bLogs.length + '건';
-  const bossKillLogsEl = document.getElementById('bossKillLogs');
-  if(bossKillLogsEl){
-    bossKillLogsEl.innerHTML = bLogs.map(log => {
-      const pArr = log.participants || [];
-      const timeStr = log.endedAtText || formatFullDateTime(log.endedAt || log.time);
-      return '<div class="boss-log-item">' +
-        '<div class="boss-log-top"><span>👹 <b>' + esc(log.bossName) + '</b> · 종료처리: ' + esc(log.endedBy || '-') + '</span><span class="boss-log-time">' + esc(timeStr) + '</span></div>' +
-        '<div class="muted" style="margin-top:4px">참여자 (' + pArr.length + '명): ' + (pArr.length ? pArr.map(esc).join(', ') : '없음') + '</div>' +
-        (admin ? '<div style="text-align:right;margin-top:4px"><button type="button" class="red" style="padding:4px 8px;font-size:11px" onclick="delBossLog(' + log.id + ')">삭제</button></div>' : '') +
-      '</div>';
-    }).join('') || '<div class="muted" style="text-align:center;padding:12px">아직 기록된 보스 처치 내역이 없습니다</div>';
+  const logs = st.bossLogs || [];
+  const logCountEl = document.getElementById('bossLogCount');
+  if(logCountEl) logCountEl.textContent = logs.length + '건';
+  const logsEl = document.getElementById('bossKillLogs');
+  if(logsEl){
+    logsEl.innerHTML = logs.length
+      ? logs.slice(0, 30).map(lg => {
+          const pArr = Array.isArray(lg.participants) ? lg.participants : [];
+          const pText = pArr.length ? pArr.join(', ') : '참여 체크 인원 없음';
+          const timeText = lg.endedAtText || formatFullDateTime(lg.endedAt || lg.id);
+          return '<div class="boss-log-item"><div class="boss-log-top"><span>👹 <b>' + esc(lg.bossName || '보스') + '</b> · 종료 처리: ' + esc(lg.endedBy || '-') + '</span><span class="boss-log-time">🕒 ' + esc(timeText) + '</span></div><div class="muted" style="margin-top:4px">👥 참여자 (' + pArr.length + '명): ' + esc(pText) + (isStaff ? ' <button type="button" class="red" style="padding:2px 7px;font-size:11px;margin-left:6px" onclick="delBossLog(' + lg.id + ')">삭제</button>' : '') + '</div></div>';
+        }).join('')
+      : '<div class="muted" style="text-align:center;padding:12px 0">아직 종료 기록된 보스가 없습니다.</div>';
   }
 
-  const raidCandidates = getSortedGuildMembersForDisplay(selectedGuild).filter(m => !isOwnerUser(m));
-  raidSet = raidSet.filter(m => raidCandidates.includes(m));
-  const raidCheckEl = document.getElementById('raidCheck');
-  if(raidCheckEl){
-    raidCheckEl.innerHTML = '<div class="list">' + raidCandidates.map(m => {
-      const on = raidSet.includes(m);
-      return '<button type="button" class="' + (on ? '' : 'secondary') + '" onclick="toggleRaid(\'' + escAttr(m) + '\')">' + (on ? '☑ ' : '□ ') + esc(m) + '</button>';
-    }).join('') + '</div>';
-  }
-  const raidTotalEl = document.getElementById('raidTotal');
-  if(raidTotalEl) raidTotalEl.textContent = '참여 인원: ' + raidSet.length + '명 (' + raidCandidates.length + '명 중)';
-
-  const sortedNotices = [...(st.notices || [])].sort((a, b) => (b.important ? 1 : 0) - (a.important ? 1 : 0) || b.id - a.id);
   const noticesEl = document.getElementById('notices');
   if(noticesEl){
+    const sortedNotices = [...(st.notices || [])].sort((a, b) => (b.important ? 1 : 0) - (a.important ? 1 : 0) || (b.id - a.id));
     noticesEl.innerHTML = sortedNotices.map(n =>
-      '<div class="panel"><div class="row" style="justify-content:space-between"><div>' + (n.important ? '<span class="pill">📌 중요</span> ' : '') + '<b>' + esc(n.title) + '</b></div>' + (admin ? '<button type="button" class="red" onclick="delNotice(' + n.id + ')">삭제</button>' : '') + '</div><p style="white-space:pre-wrap">' + esc(n.body) + '</p><small class="muted">' + esc(n.author) + ' · ' + esc(n.authorRole || '') + '</small></div>'
-    ).join('') || '<div class="panel"><p class="muted">등록된 공지가 없습니다</p></div>';
+      '<div class="panel"><div class="row" style="justify-content:space-between"><b>' + (n.important ? '📌 [중요] ' : '📢 ') + esc(n.title) + '</b>' + (isStaff ? '<button type="button" class="red" onclick="delNotice(' + n.id + ')">삭제</button>' : '') + '</div><p style="white-space:pre-wrap">' + esc(n.body) + '</p><small class="muted">' + esc(n.author) + ' (' + esc(n.authorRole || '') + ') · ' + new Date(n.time).toLocaleString('ko-KR') + '</small></div>'
+    ).join('') || '<div class="panel"><p class="muted">등록된 관리자 공지가 없습니다</p></div>';
   }
 
-  const boards = st.boards || [];
   const boardsEl = document.getElementById('boards');
   if(boardsEl){
-    boardsEl.innerHTML = boards.map(b => {
-      const canDelBoard = b.author === nick || admin;
-      const bGuild = normalizeGuildName(b.guild) || PRIMARY_GUILD;
-      return '<div class="panel"><div class="row" style="justify-content:space-between"><div><b>' + esc(b.title) + '</b> <span class="pill">' + esc(bGuild) + '</span></div>' + (canDelBoard ? '<button type="button" class="red" onclick="delBoard(' + b.id + ')">삭제</button>' : '') + '</div><p style="white-space:pre-wrap">' + esc(b.body) + '</p><small class="muted">' + esc(b.author) + ' · ' + esc(b.authorRole || '') + '</small></div>';
-    }).join('') || '<div class="panel"><p class="muted">아직 자유 게시글이 없습니다. 첫 글을 남겨보세요!</p></div>';
+    const boardList = st.boards || [];
+    boardsEl.innerHTML = boardList.map(b => {
+      const canDel = isStaff || b.author === nick;
+      return '<div class="panel"><div class="row" style="justify-content:space-between"><b>💬 ' + esc(b.title) + '</b>' + (canDel ? '<button type="button" class="red" onclick="delBoard(' + b.id + ')">삭제</button>' : '') + '</div><p style="white-space:pre-wrap">' + esc(b.body) + '</p><small class="muted">작성자: ' + esc(b.author) + ' [' + esc(b.guild || PRIMARY_GUILD) + '] (' + esc(b.authorRole || '') + ') · ' + new Date(b.time).toLocaleString('ko-KR') + '</small></div>';
+    }).join('') || '<div class="panel"><p class="muted">아직 등록된 자유 게시글이 없습니다. 첫 글을 남겨보세요!</p></div>';
   }
 
-  const requests = st.requests || [];
-  const requestsEl = document.getElementById('requests');
-  if(requestsEl){
-    requestsEl.innerHTML = requests.map(r => {
-      const canDelReq = r.author === nick || admin;
-      const badge = r.done ? '<span class="badge-done">완료</span>' : '<span class="badge-req">접수됨</span>';
-      return '<div class="panel"><div class="row" style="justify-content:space-between"><div>' + badge + ' <span class="pill">' + esc(r.category || '기능 추가') + '</span> <b>' + esc(r.title) + '</b></div><div>' + (admin ? '<button type="button" class="secondary" onclick="toggleReqDone(' + r.id + ')">' + (r.done ? '미완료로 변경' : '완료 처리') + '</button>' : '') + (canDelReq ? '<button type="button" class="red" onclick="delRequest(' + r.id + ')">삭제</button>' : '') + '</div></div><p style="white-space:pre-wrap">' + esc(r.body) + '</p><small class="muted">' + esc(r.author) + ' · ' + esc(r.authorRole || '') + '</small></div>';
-    }).join('') || '<div class="panel"><p class="muted">등록된 업데이트 요청이 없습니다</p></div>';
+  const reqsEl = document.getElementById('requests');
+  if(reqsEl){
+    const reqList = st.requests || [];
+    reqsEl.innerHTML = reqList.map(r => {
+      const canDel = isStaff || r.author === nick;
+      const badge = r.done ? '<span class="badge-done">✅ 반영완료</span>' : '<span class="badge-req">⏳ 검토중</span>';
+      return '<div class="panel"><div class="row" style="justify-content:space-between"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' + badge + ' <span class="pill">' + esc(r.category || '기능 추가') + '</span> <b>' + esc(r.title) + '</b></div><div>' + (isStaff ? '<button type="button" class="secondary" onclick="toggleReqDone(' + r.id + ')">' + (r.done ? '검토중으로' : '반영완료') + '</button>' : '') + (canDel ? '<button type="button" class="red" onclick="delRequest(' + r.id + ')">삭제</button>' : '') + '</div></div><p style="white-space:pre-wrap">' + esc(r.body) + '</p><small class="muted">요청자: ' + esc(r.author) + ' (' + esc(r.authorRole || '') + ') · ' + new Date(r.time).toLocaleString('ko-KR') + '</small></div>';
+    }).join('') || '<div class="panel"><p class="muted">등록된 업데이트 요청이 없습니다. 필요한 기능을 제안해 주세요!</p></div>';
+  }
+
+  const inqBadge = document.getElementById('inquiryCountBadge');
+  const inqListEl = document.getElementById('inquiryManageList');
+  if(isStaff && inqListEl){
+    const inquiries = st.inquiries || [];
+    if(inqBadge) inqBadge.textContent = inquiries.length + '건';
+    inqListEl.innerHTML = inquiries.length
+      ? inquiries.map(q => {
+          const isReport = q.type === '신고하기';
+          const typeBadge = isReport ? '<span class="badge-report">🚨 신고하기</span>' : '<span class="badge-req">💡 건의하기</span>';
+          const statusBadge = q.done ? '<span class="badge-done">✅ 확인완료</span>' : '<span class="pill">미확인</span>';
+          return '<div class="item">' +
+            '<div class="row" style="justify-content:space-between">' +
+              '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' + typeBadge + ' ' + statusBadge + ' <b>' + esc(q.title) + '</b></div>' +
+              '<div>' +
+                '<button type="button" class="secondary" onclick="toggleInquiryDone(' + q.id + ')">' + (q.done ? '미확인으로' : '확인완료') + '</button>' +
+                '<button type="button" class="red" onclick="delInquiry(' + q.id + ')">삭제</button>' +
+              '</div>' +
+            '</div>' +
+            '<p style="white-space:pre-wrap;margin:8px 0">' + esc(q.body) + '</p>' +
+            '<small class="muted">작성자: ' + esc(q.author || '게스트') + ' · ' + formatFullDateTime(q.time || q.id) + '</small>' +
+          '</div>';
+        }).join('')
+      : '<div class="muted" style="text-align:center;padding:12px 0">접수된 문의하기 내역이 없습니다.</div>';
   }
 
   renderChat();
+  renderLoot();
 
-  const staffGuildBoxGame = document.getElementById('lootStaffGuildBoxGame');
-  const staffGuildBoxQuick = document.getElementById('lootStaffGuildBoxQuick');
-  const activeLootGuild = getActiveLootGuildName();
-  if(staffGuildBoxGame) staffGuildBoxGame.classList.toggle('hide', !admin);
-  if(staffGuildBoxQuick) staffGuildBoxQuick.classList.toggle('hide', !admin);
-  if(admin){
-    const gOpts = getAvailableGuilds(st).map(g => '<option value="' + esc(g) + '"' + (g === activeLootGuild ? ' selected' : '') + '>🏰 ' + esc(g) + '</option>').join('');
-    const selGame = document.getElementById('lootTargetGuildGame');
-    const selQuick = document.getElementById('lootTargetGuildQuick');
-    if(selGame) selGame.innerHTML = gOpts;
-    if(selQuick) selQuick.innerHTML = gOpts;
+  const mHeading = document.getElementById('membersHeading');
+  const mDesc = document.getElementById('membersDesc');
+  if(mHeading){
+    mHeading.innerHTML = role === 'owner'
+      ? '전체 길드원 목록 (길드별 구분) <span class="pill">고유관리자 뷰 · 접속중 우선 정렬</span>'
+      : '소속 길드원 목록 (' + esc(selectedGuild) + ') <span class="pill">접속중 우선 정렬</span>';
   }
-  const scopeText = activeLootGuild + ' 소속 길드원·관리자 기준 · 다음 분배에도 유지됨';
-  const scopeBadge = document.getElementById('lootScopeBadge');
-  const quickScopeBadge = document.getElementById('quickLootScopeBadge');
-  if(scopeBadge) scopeBadge.textContent = scopeText;
-  if(quickScopeBadge) quickScopeBadge.textContent = scopeText;
-
-  const lootPool = getLootSelectablePool();
-  const lootPeopleHtml = lootPool.map(m => {
-    const on = lootSet.some(p => nickKeyNorm(p) === nickKeyNorm(m));
-    return '<button type="button" class="' + (on ? '' : 'secondary') + '" onclick="toggleLoot(\'' + escAttr(m) + '\')">' + (on ? '☑ ' : '□ ') + esc(m) + '</button>';
-  }).join('');
-  const lootPeopleEl = document.getElementById('lootPeople');
-  if(lootPeopleEl) lootPeopleEl.innerHTML = lootPeopleHtml;
-  const quickLootPeopleEl = document.getElementById('quickLootPeople');
-  if(quickLootPeopleEl) quickLootPeopleEl.innerHTML = lootPeopleHtml;
-
-  const activeSelectedCount = getActiveLootParticipants().length;
-  const lootNEl = document.getElementById('lootN');
-  if(lootNEl) lootNEl.textContent = '선택됨: ' + activeSelectedCount + '명';
-  const quickLootNEl = document.getElementById('quickLootN');
-  if(quickLootNEl) quickLootNEl.textContent = '선택됨: ' + activeSelectedCount + '명';
-  renderQuickLootItemRows(false);
-
-  const historyEl = document.getElementById('history');
-  if(historyEl){
-    historyEl.innerHTML = (st.history || []).map(h =>
-      '<div class="item"><b>' + esc(h.item) + '</b> <span class="pill">' + esc(h.mode) + '</span> → <b class="gold">' + esc(h.win) + '</b> <small class="muted">(' + esc(h.by) + ')</small></div>'
-    ).join('') || '<p class="muted">분배 이력이 없습니다</p>';
+  if(mDesc){
+    mDesc.textContent = role === 'owner'
+      ? '온라인 접속 길드원이 상단에 정렬되며, 길드별로 구분되어 표시됩니다.'
+      : selectedGuild + ' 길드에 등록된 길드원만 표시되며, 현재 접속 중인 길드원이 상단에 정렬됩니다.';
   }
-  renderQuickLootHistory();
 
-  const allGuildsForView = role === 'owner'
-    ? [OWNER_GUILD, ...getAvailableGuilds(st)]
-    : [displayGuild];
+  const buildMemberRowHtml = m => {
+    const isSelf = m === nick;
+    const isTargetOwner = isOwnerUser(m);
+    const isTargetOp = !isTargetOwner && isUserActiveOperator(m);
+    const leaderGuilds = getUserLeaderGuilds(m);
+    const ip = (st.memberIps || {})[m] || '';
+    const isOnline = onlineSet.has(m);
+    const onBadge = isOnline ? '<span class="online-pill">● 접속중</span>' : '<span class="pill" style="opacity:.7">오프라인</span>';
+    const lastSeenBadge = '<span class="lastseen-pill">' + esc(formatElapsedLastSeen(m, isOnline)) + '</span>';
+    const roleBadge = isTargetOwner
+      ? '<span class="gold">👑 고유관리자</span>'
+      : (isTargetOp ? '<span class="gold">🛡 운영자</span>' : '');
+    const leaderBadge = leaderGuilds.length
+      ? '<span class="leader-pill">🏅 길드장(' + esc(leaderGuilds.join(', ')) + ')</span>'
+      : '';
+    const ipBadge = role === 'owner' && ip ? '<span class="pill">IP: ' + esc(ip) + '</span>' : '';
+    const canDeleteThis = isStaff && !isSelf && !isTargetOwner && !(role === 'operator' && isTargetOp);
+    const canBanThis = isStaff && !isSelf && !isTargetOwner && !(role === 'operator' && isTargetOp);
 
-  const membersHeading = document.getElementById('membersHeading');
-  const membersDesc = document.getElementById('membersDesc');
-  if(role === 'owner'){
-    if(membersHeading) membersHeading.innerHTML = '길드별 소속 인원 목록 <span class="pill">고유관리자 전체 조회 · 로그인 시 자동 등록</span>';
-    if(membersDesc) membersDesc.textContent = '고유관리자(관리자 소속) 및 각 길드별 등록 인원이 구분되어 표시됩니다.';
-  }else{
-    if(membersHeading) membersHeading.innerHTML = '소속 길드원 목록 <span class="pill">' + esc(displayGuild) + ' 길드 기준</span>';
-    if(membersDesc) membersDesc.textContent = '현재 소속된 ' + displayGuild + ' 길드에 등록된 길드원만 표시됩니다.';
-  }
+    let actionBtns = '';
+    if(canDeleteThis) actionBtns += '<button type="button" class="secondary" onclick="kick(\'' + escAttr(m) + '\')">삭제</button>';
+    if(canBanThis) actionBtns += '<button type="button" class="red" onclick="banMember(\'' + escAttr(m) + '\')">벤</button>';
+
+    return '<div class="item member-item">' +
+      '<div class="member-left">' +
+        '<span class="member-nick">' + esc(m) + '</span>' +
+        '<span class="member-meta">' + onBadge + ' ' + lastSeenBadge + ' ' + roleBadge + ' ' + leaderBadge + ' ' + ipBadge + '</span>' +
+      '</div>' +
+      (actionBtns ? '<div class="member-actions">' + actionBtns + '</div>' : '') +
+    '</div>';
+  };
 
   const membersEl = document.getElementById('members');
   if(membersEl){
-    membersEl.innerHTML = allGuildsForView.map(gName => {
-      const gMembers = getSortedGuildMembersForDisplay(gName);
-      const isOwnerGroup = guildKeyNorm(gName) === guildKeyNorm(OWNER_GUILD);
-      const leaderNick = !isOwnerGroup ? getGuildLeaderNick(gName) : '';
-      const rowsHtml = gMembers.map(m => {
-        const mIsOwner = isOwnerUser(m);
-        const mIsLeader = !mIsOwner && isGuildLeaderOfGuild(m, gName);
-        const mIsOp = !mIsOwner && isUserActiveOperator(m);
-        const isOn = onlineSet.has(nickKeyNorm(m));
-        const roleBadge = mIsOwner
-          ? '<span class="pill">👑 고유관리자</span>'
-          : (mIsLeader ? '<span class="leader-pill">🏅 길드장</span>' : (mIsOp ? '<span class="pill">🛡 운영자</span>' : ''));
-        const onlineBadge = isOn
-          ? '<span class="online-pill">🟢 접속중</span>'
-          : '<span class="lastseen-pill">' + esc(formatElapsedLastSeen(m, false)) + '</span>';
-        const ipTxt = (role === 'owner' && (st.memberIps || {})[m]) ? '<span class="pill">IP ' + esc((st.memberIps || {})[m]) + '</span>' : '';
-        const actionBtns = (admin && !mIsOwner)
-          ? '<button type="button" class="secondary" style="padding:6px 8px;font-size:12px" onclick="resetMemberPw(\'' + escAttr(m) + '\')">비번초기화</button>' +
-            '<button type="button" class="red" style="padding:6px 8px;font-size:12px" onclick="banUser(\'' + escAttr(m) + '\')">벤</button>' +
-            '<button type="button" class="red" style="padding:6px 8px;font-size:12px" onclick="delMember(\'' + escAttr(m) + '\')">삭제</button>'
-          : '';
-        return '<div class="item member-item">' +
-          '<div class="member-left">' +
-            '<span class="member-nick">' + esc(m) + '</span>' +
-            '<span class="member-meta">' + roleBadge + onlineBadge + ipTxt + '</span>' +
+    if(!sortedScopedMembers.length){
+      membersEl.innerHTML = '<p class="muted">등록된 길드원이 없습니다</p>';
+    }else if(role === 'owner'){
+      const groups = getAvailableGuilds(st);
+      const groupedHtml = groups.map(gName => {
+        const gMembers = sortedScopedMembers.filter(m => {
+          if(isOwnerUser(m)) return false;
+          const effG = getEffectiveGuildLabel(m, PRIMARY_GUILD);
+          return guildKeyNorm(effG) === guildKeyNorm(gName);
+        });
+        const leaderNick = getGuildLeaderNick(gName);
+        return '<div class="guild-group-box">' +
+          '<div class="guild-group-head">' +
+            '<span class="guild-group-title">🏰 ' + esc(gName) + ' 길드 (' + gMembers.length + '명)</span>' +
+            '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' +
+              (leaderNick ? '<span class="leader-pill">🏅 길드장: ' + esc(leaderNick) + '</span>' : '<span class="muted">길드장 미지정</span>') +
+              '<button type="button" class="secondary" style="padding:5px 10px;font-size:12px" onclick="openGuildLeaderModal(\'' + escAttr(gName) + '\')">🏅 길드장 선택</button>' +
+            '</div>' +
           '</div>' +
-          (actionBtns ? '<div class="member-actions">' + actionBtns + '</div>' : '') +
+          (gMembers.length ? gMembers.map(buildMemberRowHtml).join('') : '<div class="muted">소속 길드원이 없습니다.</div>') +
         '</div>';
-      }).join('') || '<div class="muted" style="padding:6px 2px">등록된 인원이 없습니다</div>';
+      }).join('');
 
-      return '<div class="guild-group-box">' +
-        '<div class="guild-group-head">' +
-          '<span class="guild-group-title">' + (isOwnerGroup ? '👑 ' : '🏰 ') + esc(gName) + (leaderNick ? ' · 길드장: ' + esc(leaderNick) : '') + '</span>' +
-          '<span class="pill">' + gMembers.length + '명</span>' +
-        '</div>' +
-        rowsHtml +
-      '</div>';
-    }).join('');
+      const ownerOnlyMembers = sortedScopedMembers.filter(m => isOwnerUser(m));
+      const ownerBoxHtml = ownerOnlyMembers.length
+        ? '<div class="guild-group-box"><div class="guild-group-head"><span class="guild-group-title">👑 ' + OWNER_GUILD + ' (' + ownerOnlyMembers.length + '명)</span></div>' + ownerOnlyMembers.map(buildMemberRowHtml).join('') + '</div>'
+        : '';
+
+      membersEl.innerHTML = groupedHtml + ownerBoxHtml;
+    }else{
+      membersEl.innerHTML = sortedScopedMembers.map(buildMemberRowHtml).join('');
+    }
   }
 
-  const adminManageEl = document.getElementById('adminManage');
-  if(adminManageEl){
-    const allGuildsForLeaderPick = getAvailableGuilds(st);
-    const leaderSectionHtml = role === 'owner'
-      ? '<div class="guild-group-box" style="margin-bottom:10px">' +
-          '<div class="guild-group-head"><span class="guild-group-title">🏅 길드별 길드장 칭호 지정</span><span class="pill">고유관리자 전용</span></div>' +
-          allGuildsForLeaderPick.map(gName => {
+  const am = document.getElementById('adminManage');
+  if(am){
+    if(role === 'owner'){
+      const allGuildsForLeader = getAvailableGuilds(st);
+      const leaderSectionHtml =
+        '<div class="item" style="margin-bottom:10px">' +
+          '<div style="font-weight:800;color:#ffd66e;margin-bottom:6px">🏅 길드별 길드장 칭호 지정</div>' +
+          allGuildsForLeader.map(gName => {
             const curLeader = getGuildLeaderNick(gName);
-            const candidates = getScopedMembers(gName).filter(m => !isOwnerUser(m));
-            return '<div class="item" style="margin:6px 0">' +
-              '<div class="row" style="justify-content:space-between">' +
-                '<div><b>🏰 ' + esc(gName) + '</b> · 현재 길드장: ' + (curLeader ? '<span class="leader-pill">🏅 ' + esc(curLeader) + '</span>' : '<span class="muted">미지정</span>') + '</div>' +
-                '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
-                  (candidates.length
-                    ? '<button type="button" class="green" style="padding:7px 11px;font-size:12px" onclick="openGuildLeaderModal(\'' + escAttr(gName) + '\')">🏅 길드장 선택</button>'
-                    : '<span class="muted">길드원 없음</span>') +
-                  (curLeader
-                    ? '<button type="button" class="red" style="padding:7px 10px;font-size:12px" onclick="revokeGuildLeader(\'' + escAttr(gName) + '\', false)">해제</button>'
-                    : '') +
-                '</div>' +
+            return '<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(156,171,196,.12)">' +
+              '<div><b>🏰 ' + esc(gName) + '</b> · 현재 길드장: ' + (curLeader ? '<span class="leader-pill">🏅 ' + esc(curLeader) + '</span>' : '<span class="muted">없음</span>') + '</div>' +
+              '<div style="display:flex;gap:4px;flex-wrap:wrap">' +
+                '<button type="button" class="secondary" onclick="openGuildLeaderModal(\'' + escAttr(gName) + '\')">길드장 선택</button>' +
+                (curLeader ? '<button type="button" class="red" onclick="revokeGuildLeader(\'' + escAttr(gName) + '\', false)">해제</button>' : '') +
               '</div>' +
             '</div>';
           }).join('') +
-        '</div>'
-      : '';
+        '</div>';
 
-    const opListHtml = (st.members || []).filter(m => !isOwnerUser(m)).map(m => {
-      const isOp = isUserActiveOperator(m);
-      const isLeaderAny = getUserLeaderGuilds(m).length > 0;
-      const gTag = getEffectiveGuildLabel(m, PRIMARY_GUILD);
-      return '<div class="item member-item">' +
-        '<div class="member-left">' +
-          '<span class="member-nick">' + esc(m) + '</span>' +
-          '<span class="member-meta"><span class="pill">' + esc(gTag) + '</span>' + (isLeaderAny ? '<span class="leader-pill">🏅 길드장</span>' : '') + (isOp ? '<span class="pill">🛡 운영자</span>' : '') + '</span>' +
-        '</div>' +
-        '<div class="member-actions">' +
-          (role === 'owner'
-            ? '<button type="button" class="' + (isOp ? 'red' : 'secondary') + '" style="padding:6px 10px;font-size:12px" onclick="toggleAdmin(\'' + escAttr(m) + '\')">' + (isOp ? '운영자 해제' : '운영자 지정') + '</button>'
-            : '') +
-        '</div>' +
-      '</div>';
-    }).join('') || '<p class="muted">등록된 길드원이 없습니다</p>';
+      const opListHtml = sortedScopedMembers.filter(m => !isOwnerUser(m)).map(m => {
+        const isOp = isUserActiveOperator(m);
+        const hasPw = !!(st.memberPws || {})[m];
+        return '<div class="item member-item"><div class="member-left"><span class="member-nick">' + esc(m) + '</span> <span class="pill">' + esc(getEffectiveGuildLabel(m, selectedGuild)) + '</span> ' + (isOp ? '<span class="gold">🛡 운영자</span>' : '<span class="muted">일반 길드원</span>') + ' ' + (hasPw ? '<span class="pill">비번설정됨</span>' : '<span class="muted">비번미설정</span>') + '</div><div class="member-actions">' + (isOp ? '<button type="button" class="red" onclick="revokeOperator(\'' + escAttr(m) + '\')">운영자 해제</button>' : '<button type="button" onclick="grantOperator(\'' + escAttr(m) + '\')">운영자 지정</button>') + (hasPw ? '<button type="button" class="secondary" onclick="resetMemberPassword(\'' + escAttr(m) + '\')">비번 초기화</button>' : '') + '</div></div>';
+      }).join('') || '<p class="muted">지정 가능한 길드원이 없습니다</p>';
 
-    adminManageEl.innerHTML =
-      '<div class="item"><b>👑 고유관리자</b> : ' + esc(st.owner || '미지정') + ' <span class="pill">' + esc(OWNER_GUILD) + '</span></div>' +
-      leaderSectionHtml +
-      opListHtml;
-  }
-
-  if(role === 'owner'){
-    const customGuilds = getAvailableGuilds(st).filter(g => guildKeyNorm(g) !== guildKeyNorm(PRIMARY_GUILD));
-    const addedGuildsEl = document.getElementById('addedGuildsList');
-    if(addedGuildsEl){
-      addedGuildsEl.innerHTML = customGuilds.length
-        ? '<div class="muted" style="margin-bottom:6px"><b>등록된 추가 길드</b></div>' + customGuilds.map(g => {
-            const gCode = getGuildJoinCode(g);
-            return '<div class="item member-item"><div class="member-left"><span class="member-nick">🏰 ' + esc(g) + '</span><span class="pill">코드 ' + (gCode ? esc(gCode) : '미발급') + '</span></div><div class="member-actions"><button type="button" class="red" style="padding:6px 10px;font-size:12px" onclick="deleteCustomGuild(\'' + escAttr(g) + '\')">길드 삭제</button></div></div>';
-          }).join('')
-        : '<p class="muted" style="margin:0 0 8px">현재 추가 등록된 길드가 없습니다 (기본: 폭군 길드)</p>';
-    }
-
-    const pendingReqs = (st.guildRequests || []).filter(r => r && r.status === 'pending');
-    const reqListEl = document.getElementById('guildRequestsList');
-    if(reqListEl){
-      reqListEl.innerHTML = pendingReqs.length
-        ? '<div class="muted" style="margin-bottom:6px"><b>승인 대기 중인 길드 등록 요청</b></div>' + pendingReqs.map(r =>
-            '<div class="item"><div class="row" style="justify-content:space-between"><div><b>🏰 ' + esc(r.guildName) + '</b> <span class="muted">신청자: ' + esc(r.applicant) + '</span></div><div><button type="button" class="green" style="padding:6px 10px;font-size:12px" onclick="approveGuildRequest(' + r.id + ')">등록</button><button type="button" class="red" style="padding:6px 10px;font-size:12px" onclick="rejectGuildRequest(' + r.id + ')">거절</button></div></div>' + (r.note ? '<p class="muted" style="margin:6px 0 0">' + esc(r.note) + '</p>' : '') + '</div>'
-          ).join('')
-        : '<p class="muted" style="margin:0">대기 중인 길드 등록 요청이 없습니다</p>';
+      am.innerHTML = leaderSectionHtml + opListHtml;
+    }else{
+      const ops = (st.admins || []).filter(a => !isOwnerUser(a) && isUserActiveOperator(a));
+      const leadersSummary = getAvailableGuilds(st)
+        .map(g => {
+          const lNick = getGuildLeaderNick(g);
+          return lNick ? (g + ': ' + lNick) : null;
+        })
+        .filter(Boolean);
+      am.innerHTML =
+        '<div class="item"><b>👑 고유관리자:</b> ' + esc(st.owner || '미지정') + '</div>' +
+        (leadersSummary.length ? '<div class="item"><b>🏅 길드장:</b> ' + esc(leadersSummary.join(' · ')) + '</div>' : '') +
+        '<div class="item"><b>🛡 운영자:</b> ' + (ops.length ? ops.map(o => esc(o)).join(', ') : '없음') + '</div>';
     }
   }
 
-  const bannedListEl = document.getElementById('bannedList');
-  if(bannedListEl){
-    const activeBans = Object.entries(st.bannedIps || {}).filter(([, info]) => info && info.active);
-    bannedListEl.innerHTML = activeBans.length
-      ? activeBans.map(([ip, info]) =>
-          '<div class="item member-item"><div class="member-left"><span class="member-nick">🚫 ' + esc(ip) + '</span><span class="member-meta">' + (info.targetNick ? '<span class="pill">대상: ' + esc(info.targetNick) + '</span>' : '') + (info.reason ? '<span class="muted">사유: ' + esc(info.reason) + '</span>' : '') + '</span></div><div class="member-actions">' + (admin ? '<button type="button" class="green" style="padding:6px 10px;font-size:12px" onclick="unbanIp(\'' + escAttr(ip) + '\')">차단 해제</button>' : '') + '</div></div>'
+  const addedGuildsEl = document.getElementById('addedGuildsList');
+  const reqsListEl = document.getElementById('guildRequestsList');
+  if(role === 'owner' && addedGuildsEl && reqsListEl){
+    const customGuilds = getAvailableGuilds(st).filter(g => guildKeyNorm(g) !== guildKeyNorm(PRIMARY_GUILD) && guildKeyNorm(g) !== guildKeyNorm(OWNER_GUILD));
+    addedGuildsEl.innerHTML = customGuilds.length
+      ? '<div class="muted" style="margin-bottom:6px"><b>등록된 추가 길드</b></div>' + customGuilds.map(g => {
+          const gCount = getScopedMembers(g).length;
+          return '<div class="item member-item"><div class="member-left"><span class="member-nick">🏰 ' + esc(g) + '</span> <span class="pill">소속 ' + gCount + '명</span></div><div class="member-actions"><button type="button" class="red" onclick="deleteCustomGuild(\'' + escAttr(g) + '\')">길드 삭제</button></div></div>';
+        }).join('')
+      : '<p class="muted">추가 등록된 길드가 없습니다 (기본 폭군 길드 운영 중)</p>';
+
+    const pendingReqs = (st.guildRequests || []).filter(r => r.status === 'pending' && !isGuildDeleted(r.guildName) && !getAvailableGuilds(st).some(g => guildKeyNorm(g) === guildKeyNorm(r.guildName)));
+    reqsListEl.innerHTML = pendingReqs.length
+      ? '<div class="muted" style="margin-bottom:6px"><b>승인 대기 중인 길드 등록 요청</b></div>' + pendingReqs.map(r =>
+          '<div class="item"><div class="row" style="justify-content:space-between"><div><b>🏰 ' + esc(r.guildName) + '</b> <span class="pill">신청자: ' + esc(r.applicant) + '</span>' + (r.reRequest ? ' <span class="badge-req">재요청</span>' : '') + '</div><div><button type="button" class="green" onclick="approveGuildRequest(' + r.id + ')">등록</button><button type="button" class="red" onclick="rejectGuildRequest(' + r.id + ')">거절</button></div></div>' + (r.note ? '<p class="muted" style="margin:6px 0 0">메모: ' + esc(r.note) + '</p>' : '') + '</div>'
         ).join('')
-      : '<p class="muted">현재 차단된 IP가 없습니다</p>';
+      : '<p class="muted">대기 중인 길드 등록 요청이 없습니다</p>';
+  }
+
+  const bl = document.getElementById('bannedList');
+  if(bl){
+    if(!canViewBanList()){
+      bl.innerHTML = '<p class="muted">차단(벤) 목록은 고유관리자만 조회·해제할 수 있습니다.</p>';
+    }else{
+      const bans = getActiveBannedList();
+      bl.innerHTML = bans.length
+        ? bans.map(b =>
+            '<div class="item member-item"><div class="member-left"><button type="button" class="ban-ip-click" onclick="openBanDetailModal(\'' + escAttr(b.ip) + '\')">🚫 ' + esc(b.ip) + '</button> ' + (b.targetNick ? '<span class="pill">대상: ' + esc(b.targetNick) + '</span> ' : '') + (b.reason ? '<span class="muted">사유: ' + esc(b.reason) + '</span>' : '') + '</div><div class="member-actions"><button type="button" class="secondary" onclick="openBanDetailModal(\'' + escAttr(b.ip) + '\')">상세</button><button type="button" class="green" onclick="unbanIp(\'' + escAttr(b.ip) + '\')">벤 해제</button></div></div>'
+          ).join('')
+        : '<p class="muted">차단된 IP가 없습니다</p>';
+    }
   }
 }
 
 setInterval(() => {
-  if(checkAndBlockBannedBrowser()) return;
+  if(!nick) return;
   (st.bosses || []).forEach(b => {
-    const t = timeleft(b);
-    const e1 = document.getElementById('tm' + b.id);
-    if(e1) e1.textContent = t;
-    const e2 = document.getElementById('htm' + b.id);
-    if(e2) e2.textContent = t;
+    const t1 = document.getElementById('tm' + b.id);
+    const t2 = document.getElementById('htm' + b.id);
+    const txt = timeleft(b);
+    if(t1) t1.textContent = txt;
+    if(t2) t2.textContent = txt;
   });
-  const activeNick = resolveActiveNick();
-  if(activeNick && !document.getElementById('app').classList.contains('hide')){
-    const onlineNow = getOnlineMembers();
-    const onlineCountEl = document.getElementById('onlineCount');
-    if(onlineCountEl) onlineCountEl.textContent = onlineNow.length + '명 접속';
-    const onlineSet = new Set(onlineNow.map(n => nickKeyNorm(n)));
-    const scopedMembers = getSortedGuildMembersForDisplay(selectedGuild);
-    const countEl = document.getElementById('count');
-    if(countEl) countEl.textContent = scopedMembers.length + '명';
-    const onlineListEl = document.getElementById('onlineList');
-    if(onlineListEl){
-      onlineListEl.innerHTML = onlineNow.map(m => {
-        const mIsOwner = isOwnerUser(m);
-        const mLeaderGuilds = getUserLeaderGuilds(m);
-        const badge = mIsOwner ? ' 👑' : (mLeaderGuilds.length ? ' 🏅' : (isUserActiveOperator(m) ? ' 🛡' : ''));
-        return '<span class="online-chip">● ' + esc(m) + badge + '</span>';
-      }).join('') || '<span class="muted">현재 접속 중인 인원이 없습니다</span>';
-    }
-    if(syncCurrentUserRole(true)) return;
-  }else{
-    updateHubHeaderStatus();
-  }
 }, 1000);
 
 window.addEventListener('beforeunload', () => {
   try{
-    if(nick && st.lastSeen && st.lastSeen[nick]){
-      st.lastSeen[nick] = Date.now() - ONLINE_WINDOW_MS - 1000;
+    if(nick && !forcingLogout){
+      st.lastSeen = st.lastSeen || {};
+      st.lastSeen[nick] = Date.now();
       localStorage.setItem(cacheKey(), JSON.stringify(st));
     }
   }catch(_){}
 });
 
 window.addEventListener('DOMContentLoaded', async () => {
-  renderQuickLootItemRows(true);
+  if(checkAndBlockBannedBrowser()) return;
+  openNoticeGuideModal(false);
   await initSupabase();
   if(checkAndBlockBannedBrowser()) return;
   await restoreSessionIfExists();
   if(checkAndBlockBannedBrowser()) return;
-
-  const activeNick = resolveActiveNick();
-  if(activeNick){
-    nick = activeNick;
+  renderMarketBoard();
+  updateHubHeaderStatus();
+  if(nick){
     applyLoggedInUI();
     render();
-  }else{
-    const hubEl = document.getElementById('marketHub');
-    const loginEl = document.getElementById('login');
-    const appEl = document.getElementById('app');
-    if(loginEl) loginEl.classList.add('hide');
-    if(appEl) appEl.classList.add('hide');
-    if(hubEl) hubEl.classList.remove('hide');
-    renderMarketBoard();
-    updateHubHeaderStatus();
-    openNoticeGuideModal(false);
   }
 });
 </script>
